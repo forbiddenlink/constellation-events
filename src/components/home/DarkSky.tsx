@@ -70,7 +70,10 @@ export default function DarkSky() {
   return (
     <div className="two-col">
       <div className="log-page">
-        <p className="mono">Bortle scale, 1 darkest to 9 brightest</p>
+        <p className="bortle-big" aria-hidden="true">
+          <span>{bortle ?? "-"}</span>
+          <span className="mono">Bortle, 1 darkest to 9 brightest</span>
+        </p>
         <ol className="bortle" style={{ listStyle: "none" }} aria-label="Bortle scale swatches">
           {BORTLE_SWATCHES.map((hex, i) => (
             <li

@@ -11,7 +11,7 @@ const LINKS: Array<{ href: string; label: string }> = [
   { href: "/marketplace", label: "Marketplace" }
 ];
 
-/** Ruled nav strip for the home page: wordmark, links, red-torch toggle, Plan tonight. */
+/** Ruled nav strip for the home page: wordmark, links and the red-torch toggle. Plan tonight lives in the hero. */
 export default function HomeNav() {
   return (
     <header className="log-nav">
@@ -50,9 +50,6 @@ export default function HomeNav() {
         </details>
 
         <NightModeToggle label="Red torch" />
-        <Link href="/planner" className="pill">
-          Plan tonight
-        </Link>
       </div>
     </header>
   );
