@@ -55,7 +55,11 @@ export default function HeroLog() {
   const [placeName, setPlaceName] = useState<string | null>(null);
   const [summary, setSummary] = useState<PlannerSummary | null>(null);
   const [summaryFailed, setSummaryFailed] = useState(false);
-  const [sky, setSky] = useState<{ state: "good" | "fair" | "poor" | "checking" | "error"; text: string }>({
+  const [sky, setSky] = useState<{
+    state: "good" | "fair" | "poor" | "checking" | "error";
+    text: string;
+    verdict?: string;
+  }>({
     state: "checking",
     text: "Checking sky quality..."
   });
@@ -137,9 +141,11 @@ export default function HeroLog() {
           setSky({ state: "fair", text: "Daytime. Check back after sunset." });
         } else {
           const seeing = d.seeing.charAt(0).toUpperCase() + d.seeing.slice(1);
+          const state = qualityState(d.quality);
           setSky({
-            state: qualityState(d.quality),
-            text: `Clarity ${seeing}: ${d.quality}% clear, ${100 - d.cloudCover}% visibility`
+            state,
+            text: `Clarity ${seeing}: ${d.quality}% clear, ${100 - d.cloudCover}% visibility`,
+            verdict: `${state.charAt(0).toUpperCase()}${state.slice(1)}, clouds ${Math.round(d.cloudCover)}%`
           });
         }
       })
@@ -256,11 +262,12 @@ export default function HeroLog() {
             </span>
           </p>
         </div>
-        {summary && (
+        {(sky.verdict || summary) && (
           <div className="field-row">
-            <span className="field-label">Best</span>
+            <span className="field-label">Go?</span>
             <span className="mono">
-              {formatTime(summary.optimalWindow.start)} to {formatTime(summary.optimalWindow.end)}
+              {sky.verdict ? `Tonight: ${sky.verdict}` : "Tonight"}
+              {summary ? `${sky.verdict ? ", " : ": "}best ${formatTime(summary.optimalWindow.start)} to ${formatTime(summary.optimalWindow.end)}` : ""}
             </span>
           </div>
         )}

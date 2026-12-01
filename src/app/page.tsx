@@ -1,28 +1,19 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { generateUpcomingEvents } from "@/lib/events";
-import { MARKETPLACE_CATEGORIES } from "@/lib/marketplace";
 import HomeNav from "@/components/home/HomeNav";
 import BackPage from "@/components/home/BackPage";
 import HeroLog from "@/components/home/HeroLog";
 import TonightLog from "@/components/home/TonightLog";
 import Ephemeris from "@/components/home/Ephemeris";
 import Plate from "@/components/home/Plate";
+import SkyPlate from "@/components/home/SkyPlate";
 import DarkSky from "@/components/home/DarkSky";
 import Passes from "@/components/home/Passes";
 import "./home.css";
 
-const GEAR_BLURBS: Record<string, string> = {
-  telescope: "Refractors, reflectors and compound scopes.",
-  mount: "Tripods, equatorial and alt-az mounts.",
-  camera: "Astro cameras and camera bodies.",
-  eyepiece: "Eyepieces, Barlows and diagonals.",
-  filter: "Light-pollution, planetary and solar filters.",
-  accessory: "Finders, dew control, cases and cables."
-};
-
 const SAMPLE_PLAN: Array<{ time: string; text: string }> = [
-  { time: "8:30 PM", text: "Depart. 42 miles to Sierra Vista Overlook." },
+  { time: "8:30 PM", text: "Depart for your dark-sky site." },
   { time: "9:05 PM", text: "Set up telescope." },
   { time: "9:20 PM", text: "Jupiter and its moons." },
   { time: "10:15 PM", text: "Orion Nebula imaging session." }
@@ -33,13 +24,24 @@ function LogFallback() {
   return <div className="log-page" aria-hidden="true" style={{ minHeight: 168 }} />;
 }
 
-function Head({ id, title, note }: { id: string; title: string; note: string }) {
+function Head({ id, title, note, tag }: { id: string; title: string; note?: string; tag?: string }) {
+  // Two head shapes: a ruled mono tag for the table sections, a pencil note for the rest.
+  if (tag) {
+    return (
+      <div className="section-head section-head-ruled">
+        <p className="eyebrow">{tag}</p>
+        <h2 id={id} className="display-sm">
+          {title}
+        </h2>
+      </div>
+    );
+  }
   return (
     <div className="section-head">
       <h2 id={id} className="display-sm">
         {title}
       </h2>
-      <p className="hand on-desk">{note}</p>
+      {note && <p className="hand on-desk">{note}</p>}
     </div>
   );
 }
@@ -54,22 +56,27 @@ export default function HomePage() {
       <main id="main-content">
         <section className="hero" aria-labelledby="hero-h">
           <div className="wrap">
-            <p className="eyebrow">Constellation field log</p>
-            <h1 id="hero-h" className="display">
-              What is up tonight, and where to go to see it.
-            </h1>
-            <p className="lede">
-              Tonight&apos;s sky, an events calendar, a dark-sky finder, ISS and aurora passes, and a gear marketplace. Free to use.
-            </p>
-            <div className="hero-cta">
-              <Link href="/planner" className="btn-lamp">
-                Plan tonight
-              </Link>
-              <Link href="/events" className="btn-line">
-                Explore events
-              </Link>
+            <div className="hero-grid">
+              <div className="hero-copy">
+                <p className="eyebrow">Constellation field log</p>
+                <h1 id="hero-h" className="display">
+                  What is up tonight, and where to see it.
+                </h1>
+                <p className="lede">
+                  Tonight&apos;s sky, an events calendar, a dark-sky finder and ISS passes. Free to use.
+                </p>
+                <div className="hero-cta">
+                  <Link href="/planner" className="btn-lamp">
+                    Plan tonight
+                  </Link>
+                  <Link href="/events" className="btn-line">
+                    Explore events
+                  </Link>
+                </div>
+              </div>
+              <SkyPlate />
             </div>
-            <div style={{ marginTop: 56 }}>
+            <div className="hero-log">
               <Suspense fallback={<LogFallback />}>
                 <HeroLog />
               </Suspense>
@@ -95,14 +102,14 @@ export default function HomePage() {
 
         <section className="section" id="coming" aria-labelledby="coming-h">
           <div className="wrap">
-            <Head id="coming-h" title="Coming weeks." note="mark the clear nights" />
+            <Head id="coming-h" title="Coming weeks." tag="Ephemeris" />
             <Ephemeris events={skyEvents} />
           </div>
         </section>
 
         <section className="section" id="plate" aria-labelledby="plate-h">
           <div className="wrap">
-            <Head id="plate-h" title="Today's plate." note="pinned in with corners" />
+            <Head id="plate-h" title="Picture of the day." note="pinned in with corners" />
             <Suspense fallback={<LogFallback />}>
               <Plate />
             </Suspense>
@@ -120,7 +127,7 @@ export default function HomePage() {
 
         <section className="section" id="passes" aria-labelledby="passes-h">
           <div className="wrap">
-            <Head id="passes-h" title="Passes overhead." note="look up, then again" />
+            <Head id="passes-h" title="Passes overhead." tag="Timeline" />
             <Suspense fallback={<LogFallback />}>
               <Passes />
             </Suspense>
@@ -146,29 +153,6 @@ export default function HomePage() {
               <p style={{ margin: "16px 0 0" }}>
                 <Link href="/planner" className="btn-line">
                   Generate tonight&apos;s plan
-                </Link>
-              </p>
-            </div>
-          </div>
-        </section>
-
-        <section className="section" id="gear" aria-labelledby="gear-h">
-          <div className="wrap">
-            <Head id="gear-h" title="Gear, classified." note="six kinds of gear" />
-            <div className="log-page">
-              <ul className="ads">
-                {MARKETPLACE_CATEGORIES.map((c) => (
-                  <li key={c.value}>
-                    <div className="ad-title">{c.label}</div>
-                    <p className="mono" style={{ margin: 0 }}>
-                      {GEAR_BLURBS[c.value]}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-              <p style={{ margin: "8px 0 0" }}>
-                <Link href="/marketplace" className="btn-line">
-                  Open the marketplace
                 </Link>
               </p>
             </div>
