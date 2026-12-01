@@ -1,5 +1,5 @@
 import * as Astronomy from "astronomy-engine";
-import { PLANETS, getBodyPosition, getMoonInfo, getSunTimes } from "@/lib/celestial-engine";
+import { PLANETS, getBodyPosition, getMoonInfo } from "@/lib/celestial-engine";
 import { findNearbyDarkSkyLocations } from "@/lib/locations";
 import type { Coordinates } from "@/lib/geo";
 
@@ -36,9 +36,12 @@ export function bearingDegrees(from: Coordinates, to: Coordinates): number {
 export function plotMoment(coords: Coordinates, now: Date = new Date()): { at: Date; mode: "now" | "dusk" } {
   const sun = getBodyPosition(Astronomy.Body.Sun, coords.lat, coords.lng, now);
   if (sun.altitude < -6) return { at: now, mode: "now" };
-  const dusk = getSunTimes(coords.lat, coords.lng, now).civilDusk;
-  if (!dusk || dusk.getTime() <= now.getTime()) return { at: now, mode: "now" };
-  return { at: new Date(dusk.getTime() + 60 * 60 * 1000), mode: "dusk" };
+  // Search forward from the instant itself. getSunTimes starts at server-local midnight,
+  // which lands on the wrong evening when the server clock is UTC.
+  const observer = new Astronomy.Observer(coords.lat, coords.lng, 0);
+  const dusk = Astronomy.SearchAltitude(Astronomy.Body.Sun, observer, -1, Astronomy.MakeTime(now), 1, -6);
+  if (!dusk) return { at: now, mode: "now" };
+  return { at: new Date(dusk.date.getTime() + 60 * 60 * 1000), mode: "dusk" };
 }
 
 export type PlotBody = {

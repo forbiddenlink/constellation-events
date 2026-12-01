@@ -92,13 +92,15 @@ export default function SkyPlate() {
           const major = i % 3 === 0;
           const a = (i * 10 * Math.PI) / 180;
           const r2 = R + (major ? 7 : 4);
+          // Rounded: raw Math.sin/cos floats serialize differently on server and client and trip hydration.
+          const f = (n: number) => Math.round(n * 100) / 100;
           return (
             <line
               key={i}
-              x1={-R * Math.sin(a)}
-              y1={-R * Math.cos(a)}
-              x2={-r2 * Math.sin(a)}
-              y2={-r2 * Math.cos(a)}
+              x1={f(-R * Math.sin(a))}
+              y1={f(-R * Math.cos(a))}
+              x2={f(-r2 * Math.sin(a))}
+              y2={f(-r2 * Math.cos(a))}
               className="sp-tick"
             />
           );
