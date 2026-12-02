@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.5](https://github.com/forbiddenlink/constellation-events/compare/v1.2.4...v1.2.5) (2026-12-02)
+
+
+### Bug Fixes
+
+* **deps:** patch transitive glob and ws ([#161](https://github.com/forbiddenlink/constellation-events/issues/161)) ([915d4bd](https://github.com/forbiddenlink/constellation-events/commit/915d4bd1ae44ca966c3cf56b6fc70287ea569c6f))
+
 ## [1.2.4](https://github.com/forbiddenlink/constellation-events/compare/v1.2.3...v1.2.4) (2026-11-27)
 
 
