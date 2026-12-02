@@ -105,9 +105,9 @@
       "fast-uri": ">=3.1.2 <5",
       "uuid": ">=11.1.1 <12",
       "postcss": "8.5.28",
-      "engine.io>ws": "8.21.3",
-      "engine.io-client>ws": "8.21.3",
-      "socket.io-adapter>ws": "8.21.1",
+      "engine.io>ws": "8.23.0",
+      "engine.io-client>ws": "8.23.0",
+      "socket.io-adapter>ws": "8.23.0",
       "@opentelemetry/core": ">=2.8.0 <3",
       "engine.io": ">=6.6.7 <7",
       "js-yaml": ">=4.3.1 <5",
@@ -117,7 +117,9 @@
       "brace-expansion@1": ">=1.1.21 <2",
       "source-map-js@1": ">=1.2.2 <2.0.0",
       "minimatch@10": ">=11.0.5 <12",
-      "glob@13": ">=14.0.2 <15"
+      "glob@13": ">=14.0.6 <15",
+      "glob@14": ">=14.0.6 <15",
+      "ws@8": "8.23.0"
     }
   }
 }
