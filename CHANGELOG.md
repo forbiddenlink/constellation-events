@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.6](https://github.com/forbiddenlink/constellation-events/compare/v1.2.5...v1.2.6) (2026-12-03)
+
+
+### Bug Fixes
+
+* **marketplace:** stop mkdir on read-only /var/task ([#163](https://github.com/forbiddenlink/constellation-events/issues/163)) ([93561a1](https://github.com/forbiddenlink/constellation-events/commit/93561a1e9fa1248d80924aa60beaa7e2243b2efd))
+
 ## [1.2.5](https://github.com/forbiddenlink/constellation-events/compare/v1.2.4...v1.2.5) (2026-12-02)
 
 
