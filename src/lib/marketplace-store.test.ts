@@ -104,3 +104,43 @@ describe("marketplace store", () => {
     expect(listings[0].status).toBe("approved");
   });
 });
+
+describe("resolveMarketplaceDataDir", () => {
+  it("honors MARKETPLACE_DATA_DIR first", async () => {
+    vi.resetModules();
+    const { resolveMarketplaceDataDir } = await import("./marketplace-store");
+    expect(
+      resolveMarketplaceDataDir({ MARKETPLACE_DATA_DIR: "/custom", VERCEL: "1" }, "/var/task", "/tmp"),
+    ).toBe("/custom");
+  });
+
+  it("uses a writable tmp dir on Vercel instead of the read-only /var/task", async () => {
+    vi.resetModules();
+    const { resolveMarketplaceDataDir } = await import("./marketplace-store");
+    expect(resolveMarketplaceDataDir({ VERCEL: "1" }, "/var/task", "/tmp")).toBe(
+      path.join("/tmp", "marketplace"),
+    );
+  });
+
+  it("uses cwd/data/marketplace locally", async () => {
+    vi.resetModules();
+    const { resolveMarketplaceDataDir } = await import("./marketplace-store");
+    expect(resolveMarketplaceDataDir({}, "/repo", "/tmp")).toBe(
+      path.join("/repo", "data", "marketplace"),
+    );
+  });
+});
+
+describe("marketplace store seed fallback", () => {
+  it("does not write to disk just to serve seed data on read", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "constellation-mkp-"));
+    const missing = path.join(dir, "does-not-exist");
+    vi.resetModules();
+    process.env.MARKETPLACE_DATA_DIR = missing;
+    const store = await import("./marketplace-store");
+    const { existsSync } = await import("node:fs");
+    await store.listMarketplaceListings();
+    expect(existsSync(missing)).toBe(false);
+    delete process.env.MARKETPLACE_DATA_DIR;
+  });
+});

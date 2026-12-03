@@ -1,4 +1,5 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import type {
   MarketplaceCategory,
@@ -28,8 +29,22 @@ type UpdateListingInput = Partial<CreateListingInput>;
 let cachedListings: MarketplaceListing[] | null = null;
 let writeQueue = Promise.resolve();
 
+/**
+ * Resolve where listings are persisted. On Vercel the deployment (/var/task) is
+ * read-only, so only the tmp dir is writable (per-instance and ephemeral).
+ */
+export function resolveMarketplaceDataDir(
+  env: Record<string, string | undefined>,
+  cwd: string,
+  tmp: string
+) {
+  if (env.MARKETPLACE_DATA_DIR) return env.MARKETPLACE_DATA_DIR;
+  if (env.VERCEL) return path.join(tmp, "marketplace");
+  return path.join(cwd, "data", "marketplace");
+}
+
 function getDataDir() {
-  return process.env.MARKETPLACE_DATA_DIR || path.join(process.cwd(), "data", "marketplace");
+  return resolveMarketplaceDataDir(process.env, process.cwd(), tmpdir());
 }
 
 function getListingsFilePath() {
@@ -49,8 +64,9 @@ async function ensureLoaded() {
           .filter((listing): listing is MarketplaceListing => Boolean(listing))
       : [];
   } catch {
+    // Seed data is static and already in the bundle; no need to write it out.
+    // The first real mutation flushes (and creates the directory) itself.
     cachedListings = [...DEFAULT_MARKETPLACE_LISTINGS];
-    await flush();
   }
 }
 
