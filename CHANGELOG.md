@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.2.7](https://github.com/forbiddenlink/constellation-events/compare/v1.2.6...v1.2.7) (2026-12-06)
+
+
+### Bug Fixes
+
+* **deps:** raise cross-spawn floor for GHSA-ghv9-86vm-4v8m ([#165](https://github.com/forbiddenlink/constellation-events/issues/165)) ([f9eac30](https://github.com/forbiddenlink/constellation-events/commit/f9eac30c4ce6780f89f9c5eb80d6a1a182b1202a))
+* **deps:** raise cross-spawn floor to 7.1.1 for GHSA-w3gc-668g-rf8f ([#167](https://github.com/forbiddenlink/constellation-events/issues/167)) ([e06ba37](https://github.com/forbiddenlink/constellation-events/commit/e06ba37ccd45c6fd16d31a2d39969a8000e20f5a))
+
 ## [1.2.6](https://github.com/forbiddenlink/constellation-events/compare/v1.2.5...v1.2.6) (2026-12-03)
 
 
