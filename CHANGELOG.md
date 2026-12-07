@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.8](https://github.com/forbiddenlink/constellation-events/compare/v1.2.7...v1.2.8) (2026-12-07)
+
+
+### Bug Fixes
+
+* **release:** request workflows permission on the release app token ([#169](https://github.com/forbiddenlink/constellation-events/issues/169)) ([b96ec82](https://github.com/forbiddenlink/constellation-events/commit/b96ec82e4855de45a8ad0dac6db14221b7a8bc86))
+
 ## [1.2.7](https://github.com/forbiddenlink/constellation-events/compare/v1.2.6...v1.2.7) (2026-12-06)
 
 
