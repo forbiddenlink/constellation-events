@@ -96,6 +96,17 @@ describe("generateUpcomingEvents", () => {
   });
 });
 
+describe("generateUpcomingEvents window", () => {
+  it("never returns an event dated before the start of the window", () => {
+    const from = new Date("2026-12-12T12:00:00Z");
+    const events = generateUpcomingEvents(undefined, from, 60);
+    expect(events.length).toBeGreaterThan(0);
+    for (const event of events) {
+      expect(new Date(event.date).getTime()).toBeGreaterThanOrEqual(from.getTime());
+    }
+  });
+});
+
 describe("getTonightEvents", () => {
   it("returns an array without throwing", () => {
     const events = getTonightEvents();

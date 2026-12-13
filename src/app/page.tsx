@@ -46,6 +46,10 @@ function Head({ id, title, note, tag }: { id: string; title: string; note?: stri
   );
 }
 
+// The page is prerendered, and skyEvents is computed from `new Date()`. Without this it freezes
+// at build time and the "Coming weeks" table keeps listing events that have already passed.
+export const revalidate = 3600;
+
 export default function HomePage() {
   // Real astronomy events (server-computed, so the table works without JavaScript).
   const skyEvents = generateUpcomingEvents(undefined, new Date(), 60);
