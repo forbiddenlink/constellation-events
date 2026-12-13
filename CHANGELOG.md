@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.9](https://github.com/forbiddenlink/constellation-events/compare/v1.2.8...v1.2.9) (2026-12-13)
+
+
+### Bug Fixes
+
+* **home:** revalidate the prerendered page so past events drop off ([#171](https://github.com/forbiddenlink/constellation-events/issues/171)) ([7141ee0](https://github.com/forbiddenlink/constellation-events/commit/7141ee0fa41ff6ca1696136c8e9c4bfdaf42d1b0))
+
 ## [1.2.8](https://github.com/forbiddenlink/constellation-events/compare/v1.2.7...v1.2.8) (2026-12-07)
 
 
