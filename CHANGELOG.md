@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.3.0](https://github.com/forbiddenlink/constellation-events/compare/v1.2.9...v1.3.0) (2026-12-16)
+
+
+### Features
+
+* **seo:** add llms.txt for AI search ([#173](https://github.com/forbiddenlink/constellation-events/issues/173)) ([d11c5ab](https://github.com/forbiddenlink/constellation-events/commit/d11c5abeda50f6c7afadd1631c295ecbc0cd1695))
+
+
+### Bug Fixes
+
+* **deps:** patch vite and semver advisories ([#175](https://github.com/forbiddenlink/constellation-events/issues/175)) ([2b60758](https://github.com/forbiddenlink/constellation-events/commit/2b607587c1fd0f265ca76aaad1da3f9427ae9c61))
+
 ## [1.2.9](https://github.com/forbiddenlink/constellation-events/compare/v1.2.8...v1.2.9) (2026-12-13)
 
 
