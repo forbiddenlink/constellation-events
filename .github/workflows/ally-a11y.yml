@@ -18,7 +18,7 @@ jobs:
           persist-credentials: false
       - name: Ally accessibility scan
         continue-on-error: true
-        uses: forbiddenlink/ally@c39526cc705bfc4cbce7ccaa50558b1502e0cac9 # main
+        uses: forbiddenlink/ally@1afd91a48a4be51548600a1f3070ebd01ca88240 # main
         with:
           path: "."
           threshold: "9999"
