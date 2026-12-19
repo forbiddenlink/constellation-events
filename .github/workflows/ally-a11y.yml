@@ -17,12 +17,10 @@ jobs:
         with:
           persist-credentials: false
       - name: Ally accessibility scan
-        continue-on-error: true
-        uses: forbiddenlink/ally@1afd91a48a4be51548600a1f3070ebd01ca88240 # main
+        uses: forbiddenlink/ally@55bd438132ac5e0be32f4e818cc2c8cffb7a29cc # main
         with:
-          path: "."
+          url: "https://constellation-events.vercel.app"
           threshold: "9999"
-          max-files: "500"
           output: ".ally"
       - name: Upload report
         if: always()
@@ -31,4 +29,5 @@ jobs:
           name: ally-a11y-report
           path: ".ally/**"
           if-no-files-found: warn
+          include-hidden-files: true
           retention-days: 30
