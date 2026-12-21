@@ -757,7 +757,7 @@ export default function MarketplaceBrowser() {
               </form>
             )}
             <p className="mt-2 text-[11px] text-starlight/50">
-              Sign in to create and manage your own listings.
+              Sign in to create a listing.
             </p>
           </div>
 

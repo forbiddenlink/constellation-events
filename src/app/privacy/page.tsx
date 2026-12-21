@@ -26,20 +26,40 @@ export default function PrivacyPage() {
           <h2>Data collection</h2>
           <ul className="about-list">
             <li>
-              <h3>Geolocation</h3>
+              <h3>Location</h3>
               <p>
-                When you use our Dark-Sky Finder, we request your location to calculate nearby dark sky sites and local celestial visibility. This data is processed in real-time and not stored on our servers.
+                If you allow location access, or pick a city, we use your coordinates to work out sky, weather, satellite and dark-sky site results. They are sent to our server and to the services listed below. We do not save them to your account.
+              </p>
+            </li>
+            <li>
+              <h3>Accounts</h3>
+              <p>
+                If you create an account, we store your name, email address and a hashed password. Sign-in records can also include your IP address and browser details.
+              </p>
+            </li>
+            <li>
+              <h3>Marketplace listings</h3>
+              <p>
+                We store the title, tag, category, condition, price, city, shipping choice, description and photo you submit, linked to your account. Approved listings are shown publicly. Photos are stored in Cloudflare R2 at a public web address.
+              </p>
+            </li>
+            <li>
+              <h3>Error reports</h3>
+              <p>
+                We use Sentry to record errors and performance timing. A report can include the page address, browser details and recent actions such as clicks and network requests. Request addresses can contain your coordinates.
               </p>
             </li>
             <li>
               <h3>Analytics</h3>
               <p>
-                We collect anonymous usage data to improve the Constellation experience. This includes page views, feature usage, and general device information.
+                We use Vercel Analytics and Vercel Speed Insights to measure page views, page speed and general device information.
               </p>
             </li>
             <li>
-              <h3>Preferences</h3>
-              <p>Your night vision mode settings and planner data are stored locally in your browser.</p>
+              <h3>Browser storage</h3>
+              <p>
+                Your night mode setting and an approximate location (rounded to about 1 km) are saved in your browser.
+              </p>
             </li>
           </ul>
         </section>
@@ -47,7 +67,7 @@ export default function PrivacyPage() {
         <section className="about-section">
           <h2>Cookies</h2>
           <p>
-            We use essential cookies to maintain site functionality and analytics cookies to understand how visitors interact with Constellation. You can disable cookies in your browser settings, though some features may not work as expected.
+            If you sign in, we set a cookie to keep you signed in. Third-party services such as the map or an embedded video may set their own cookies or browser storage.
           </p>
         </section>
 
@@ -55,20 +75,34 @@ export default function PrivacyPage() {
           <h2>Third-party services</h2>
           <ul className="about-list">
             <li>
-              <h3>Vercel Analytics</h3>
-              <p>Anonymous performance and usage analytics to improve site speed and reliability.</p>
+              <h3>Vercel</h3>
+              <p>
+                Hosting, analytics and speed measurement. Like any web host, it receives your IP address and the addresses you request.
+              </p>
             </li>
             <li>
-              <h3>NASA API</h3>
-              <p>Astronomy Picture of the Day and celestial event data. No personal data is shared.</p>
+              <h3>City search (Open-Meteo)</h3>
+              <p>
+                What you type in the city search box is sent from your browser to Open-Meteo.
+              </p>
+            </li>
+            <li>
+              <h3>Sky and weather data</h3>
+              <p>
+                Coordinates are sent to JPL Horizons for planet positions and to OpenWeather or Open-Meteo for weather. If satellite pass data has to come from N2YO, they are sent there too.
+              </p>
             </li>
             <li>
               <h3>Mapbox</h3>
-              <p>Dark-sky location mapping. Your coordinates are sent to render maps but not stored by us.</p>
+              <p>
+                Draws the maps. It receives your IP address and the map area you view, which may be centered on your location, and may collect its own usage data.
+              </p>
             </li>
             <li>
-              <h3>Weather APIs</h3>
-              <p>Cloud cover and visibility forecasts. Location data is used solely for weather queries.</p>
+              <h3>NASA</h3>
+              <p>
+                Astronomy Picture of the Day. We do not send NASA any personal data. If the picture is a video, it plays from the site that hosts it, such as YouTube.
+              </p>
             </li>
           </ul>
         </section>
@@ -77,16 +111,16 @@ export default function PrivacyPage() {
           <h2>Your rights</h2>
           <ul className="about-list">
             <li>
-              <p>Access any personal data we may have collected</p>
+              <p>Ask for a copy of the personal data we hold about you</p>
             </li>
             <li>
               <p>Request deletion of your data</p>
             </li>
             <li>
-              <p>Opt out of analytics tracking</p>
+              <p>Block analytics with a content blocker in your browser</p>
             </li>
             <li>
-              <p>Disable location services in your browser at any time</p>
+              <p>Disable location services or clear stored data in your browser at any time</p>
             </li>
           </ul>
         </section>
@@ -100,7 +134,7 @@ export default function PrivacyPage() {
         </section>
 
         <p className="mono" style={{ borderTop: "1px solid var(--hair)", paddingTop: 24 }}>
-          Last updated: February 2026 | Effective immediately upon publication
+          Last updated: December 21, 2026
         </p>
       </div>
     </div>

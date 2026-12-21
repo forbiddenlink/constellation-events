@@ -93,7 +93,7 @@ export default function ContactForm() {
         </label>
         <div className="flex justify-end">
           <button type="submit" className="button-primary">
-            Send message
+            Open in email app
           </button>
         </div>
       </form>
