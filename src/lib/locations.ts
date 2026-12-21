@@ -154,10 +154,19 @@ export function findNearbyDarkSkyLocations(
 }
 
 /**
+ * Closest known site at any distance, for places with none in range.
+ */
+export function findNearestDarkSkyLocation(userCoords: Coordinates): DarkSkyLocation {
+  return findNearbyDarkSkyLocations(userCoords, Infinity, KNOWN_DARK_SKY_LOCATIONS.length)
+    .sort((a, b) => a.distance - b.distance)[0];
+}
+
+/**
  * Calculate dark-sky score from coordinates
  * In production, this would query light pollution data (VIIRS tiles)
+ * Returns null outside the covered area.
  */
-export function estimateDarkSkyScore(coords: Coordinates): number {
+export function estimateDarkSkyScore(coords: Coordinates): number | null {
   // Simplified estimation based on known population centers
   // In production, query actual light pollution raster data
   
@@ -174,13 +183,15 @@ export function estimateDarkSkyScore(coords: Coordinates): number {
   
   const minDistance = Math.min(...distances);
   
+  // Only the surroundings of these cities are covered
+  if (minDistance >= 150) return null;
+  
   // Score decreases rapidly near cities
-  let score = 100;
+  let score = 90;
   if (minDistance < 10) score = 35;
   else if (minDistance < 20) score = 50;
   else if (minDistance < 40) score = 65;
   else if (minDistance < 80) score = 80;
-  else if (minDistance < 150) score = 90;
   
   return Math.round(score);
 }

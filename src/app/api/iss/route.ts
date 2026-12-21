@@ -4,7 +4,6 @@ import { config } from "@/lib/config";
 import { checkRateLimit, getClientIp, RATE_LIMITS } from "@/lib/rate-limit";
 import {
   getISSOrbitData,
-  formatPassTime,
   azimuthToDirection
 } from "@/lib/iss";
 
@@ -46,7 +45,6 @@ export async function GET(request: Request) {
       ...pass,
       risetime: pass.risetime.toISOString(),
       formatted: {
-        time: formatPassTime(pass),
         riseDirection: azimuthToDirection(pass.riseAzimuth),
         setDirection: azimuthToDirection(pass.setAzimuth),
         maxAltitude: `${Math.round(pass.maxAltitude)}°`
@@ -54,7 +52,7 @@ export async function GET(request: Request) {
     }));
 
     return NextResponse.json({
-      position: {
+      position: orbitData.position && {
         ...orbitData.position,
         timestamp: orbitData.position.timestamp.toISOString()
       },
@@ -71,9 +69,10 @@ export async function GET(request: Request) {
       generatedAt: new Date().toISOString()
     });
   } catch (error) {
+    console.error("[api/iss] Error:", error);
     return NextResponse.json(
       {
-        error: error instanceof Error ? error.message : "Failed to fetch ISS data",
+        error: "Failed to fetch ISS data",
         position: null,
         passes: [],
         location: coords,

@@ -16,7 +16,7 @@ type PlannerSummary = {
   overallQuality: { score: number; rating: string };
   visiblePlanets: { name: string }[];
   optimalWindow: { start: string; end: string };
-  localDarkSkyScore: number;
+  localDarkSkyScore: number | null;
 };
 
 type SkyQualityResponse = {
@@ -281,7 +281,7 @@ export default function HeroLog() {
               <span className="figure-l">planets up tonight</span>
             </li>
             <li className="figure">
-              <span className="figure-n">{summary.localDarkSkyScore}</span>
+              <span className={summary.localDarkSkyScore === null ? "figure-l" : "figure-n"}>{summary.localDarkSkyScore ?? "Not rated here"}</span>
               <span className="figure-l">dark-sky score</span>
             </li>
             <li className="figure">

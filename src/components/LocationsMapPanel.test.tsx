@@ -81,7 +81,7 @@ describe("LocationsMapPanel", () => {
 
     render(<LocationsMapPanel />);
 
-    expect(screen.getByText(/Toggle layers to compare light pollution/)).toBeInTheDocument();
+    expect(screen.getByText(/Light pollution map with local cloud and moon readings/)).toBeInTheDocument();
   });
 
   it("renders the StarMap component", () => {
@@ -124,7 +124,7 @@ describe("LocationsMapPanel", () => {
 
     render(<LocationsMapPanel />);
 
-    expect(screen.getByText("Light pollution intensity")).toBeInTheDocument();
+    expect(screen.getByText("Overlay opacity")).toBeInTheDocument();
     expect(screen.getByRole("slider")).toBeInTheDocument();
   });
 
@@ -274,12 +274,22 @@ describe("LocationsMapPanel", () => {
     expect(screen.getByText(/Light pollution tile overlay unavailable/)).toBeInTheDocument();
   });
 
-  it("renders Bortle map overlay label", () => {
+  it("has no placeholder layer buttons or chip", () => {
     mockFetch.mockImplementation(() => new Promise(() => {}));
 
     render(<LocationsMapPanel />);
 
-    expect(screen.getByText("Bortle map overlay")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Clouds" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Moon" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Bortle map overlay")).not.toBeInTheDocument();
+  });
+
+  it("says Not rated here when the score is unknown", async () => {
+    mockFetch.mockImplementation(async () => new Response(JSON.stringify({ userDarkSkyScore: null })));
+
+    render(<LocationsMapPanel />);
+
+    expect(await screen.findByText("Not rated here")).toBeInTheDocument();
   });
 
   it("renders darker is better hint", () => {
@@ -328,7 +338,7 @@ describe("LocationsMapPanel", () => {
     render(<LocationsMapPanel />);
 
     const slider = screen.getByRole("slider");
-    expect(slider).toHaveAttribute("aria-label", "Light pollution intensity slider");
+    expect(slider).toHaveAttribute("aria-label", "Overlay opacity");
   });
 
   it("has minimum height on container", () => {

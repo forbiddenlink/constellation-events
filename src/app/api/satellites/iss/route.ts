@@ -5,7 +5,6 @@ import { checkRateLimit, getClientIp, RATE_LIMITS } from "@/lib/rate-limit";
 import {
   getISSOrbitData,
   formatISSPass,
-  getISSCrew,
   ISS_STATS,
 } from "@/lib/satellite";
 
@@ -17,7 +16,6 @@ import {
  *   - lat, lng: Observer location coordinates (optional, defaults to config)
  *   - count: Number of passes to return (default 5, max 10)
  *   - track: Include ground track data (default false)
- *   - crew: Include current crew list (default false)
  */
 export async function GET(request: Request) {
   const rateLimit = checkRateLimit(
@@ -41,16 +39,12 @@ export async function GET(request: Request) {
   const countParam = searchParams.get("count");
   const count = Math.min(10, Math.max(1, parseInt(countParam ?? "5", 10) || 5));
   const includeTrack = searchParams.get("track") === "true";
-  const includeCrew = searchParams.get("crew") === "true";
 
   try {
-    const [orbitData, crew] = await Promise.all([
-      getISSOrbitData(
-        { latitude: coords.lat, longitude: coords.lng },
-        { passCount: count }
-      ),
-      includeCrew ? getISSCrew() : Promise.resolve([]),
-    ]);
+    const orbitData = await getISSOrbitData(
+      { latitude: coords.lat, longitude: coords.lng },
+      { passCount: count }
+    );
 
     const formattedPasses = orbitData.nextPasses.map((pass) => ({
       startTime: pass.startTime.toISOString(),
@@ -67,7 +61,7 @@ export async function GET(request: Request) {
     }));
 
     return NextResponse.json({
-      position: {
+      position: orbitData.position && {
         latitude: orbitData.position.latitude,
         longitude: orbitData.position.longitude,
         altitude: orbitData.position.altitude,
@@ -84,7 +78,6 @@ export async function GET(request: Request) {
             altitude: point.altitude,
           }))
         : undefined,
-      crew: includeCrew ? crew : undefined,
       stats: ISS_STATS,
       observer: coords,
       source: orbitData.source,
@@ -94,7 +87,7 @@ export async function GET(request: Request) {
     console.error("[api/satellites/iss] Error:", error);
     return NextResponse.json(
       {
-        error: error instanceof Error ? error.message : "Failed to fetch ISS data",
+        error: "Failed to fetch ISS data",
         position: null,
         passes: [],
         observer: coords,

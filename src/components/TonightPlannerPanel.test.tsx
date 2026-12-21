@@ -383,6 +383,14 @@ describe("TonightPlannerPanel", () => {
     });
   });
 
+  it("says Not rated here when the dark-sky score is unknown", async () => {
+    mockFetch.mockImplementation(() => mockJsonResponse({ ...mockPlannerData, localDarkSkyScore: null }));
+
+    render(<TonightPlannerPanel />);
+
+    expect(await screen.findByText("Not rated here")).toBeInTheDocument();
+  });
+
   it("handles n/a weather quality", async () => {
     mockFetch.mockImplementation(() => mockJsonResponse({ ...mockPlannerData, weather: null }));
 

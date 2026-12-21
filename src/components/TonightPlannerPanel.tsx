@@ -24,7 +24,7 @@ type PlannerResponse = {
     source: string;
   } | null;
   generatedAt?: string;
-  localDarkSkyScore: number;
+  localDarkSkyScore: number | null;
   visiblePlanets: { name: string; bestAltitude: number; bestTime: string }[];
   recommendations: { priority: string; title: string; description: string; timing: string }[];
 };
@@ -120,8 +120,8 @@ export default function TonightPlannerPanel() {
         <div className="plan-row">
           <dt>Local dark-sky score</dt>
           <dd>
-            <span>{data.localDarkSkyScore}</span>
-            <span className="plan-sub">out of 100 · higher is better</span>
+            <span>{data.localDarkSkyScore ?? "Not rated here"}</span>
+            {data.localDarkSkyScore !== null ? <span className="plan-sub">out of 100 · higher is better</span> : null}
           </dd>
         </div>
         <div className="plan-row">

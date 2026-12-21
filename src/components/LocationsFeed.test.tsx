@@ -183,6 +183,22 @@ describe("LocationsFeed", () => {
     });
   });
 
+  it("shows the nearest site and a change-location link outside coverage", async () => {
+    mockFetch.mockImplementation(() => mockJsonResponse({
+      ...mockLocationsData,
+      userDarkSkyScore: null,
+      locations: [],
+      nearest: { ...mockLocationsData.locations[0], name: "Far Away Park", distanceDisplay: "5000 mi" }
+    }));
+
+    render(<LocationsFeed />);
+
+    expect(await screen.findByText("Far Away Park")).toBeInTheDocument();
+    expect(screen.getByText(/nearest one we list is 5000 mi away/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Change location" })).toHaveAttribute("href", "/planner");
+    expect(screen.getByText("Local score: Not rated here")).toBeInTheDocument();
+  });
+
   it("includes geolocation params when available", async () => {
     mockUseGeolocation.mockReturnValue({
       status: "ready",

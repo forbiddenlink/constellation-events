@@ -50,7 +50,7 @@ type PlannerPayload = {
     quality: number;
     duration: number;
   };
-  localDarkSkyScore: number;
+  localDarkSkyScore: number | null;
   weather: {
     cloudCover: number;
     seeing: string;
@@ -375,7 +375,7 @@ function toVisiblePlanet(
 function calculateOverallQuality(params: {
   moonIllumination: number;
   windowQuality: number;
-  darkSkyScore: number;
+  darkSkyScore: number | null;
   weatherQuality?: number;
 }): {
   score: number;
@@ -387,7 +387,7 @@ function calculateOverallQuality(params: {
     params.windowQuality * 0.35 +
       (100 - params.moonIllumination) * 0.25 +
       weather * 0.25 +
-      params.darkSkyScore * 0.15
+      (params.darkSkyScore ?? 65) * 0.15
   );
   
   let rating: string;
