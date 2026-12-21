@@ -32,6 +32,11 @@ export type MarketplaceListing = {
    * "legacy" and editable only by an admin (see marketplace-authz.ts).
    */
   sellerId?: string | null;
+  /**
+   * Bumped on every write. A moderation or edit request carries the revision
+   * it was based on, so a change made in between is refused, not overwritten.
+   */
+  revision?: number;
   /** Set on API responses in place of sellerId, never stored. */
   isOwner?: boolean;
 };

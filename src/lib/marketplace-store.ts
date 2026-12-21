@@ -8,8 +8,11 @@ import type {
   MarketplaceListing
 } from "@/lib/marketplace";
 import { DEFAULT_MARKETPLACE_LISTINGS } from "@/lib/marketplace";
+import { MarketplaceConflictError } from "@/lib/marketplace-store-errors";
 
-type CreateListingInput = {
+export { MarketplaceConflictError } from "@/lib/marketplace-store-errors";
+
+export type CreateListingInput = {
   title: string;
   tag: string;
   category: MarketplaceCategory;
@@ -24,9 +27,26 @@ type CreateListingInput = {
   sellerId?: string | null;
 };
 
-type UpdateListingInput = Partial<CreateListingInput>;
+export type UpdateListingInput = Partial<Omit<CreateListingInput, "sellerId">>;
 
 let cachedListings: MarketplaceListing[] | null = null;
+
+type PgStore = ReturnType<typeof import("@/lib/marketplace-store-pg").createPgMarketplaceStore>;
+
+/**
+ * With DATABASE_URL set, listings live in Postgres (shared by every server
+ * instance). Without it (local dev, tests, a preview with no database) they
+ * fall back to the JSON file below. Imported lazily so the file-only path
+ * never loads pg.
+ */
+async function getPgStore(): Promise<PgStore | null> {
+  if (!process.env.DATABASE_URL) return null;
+  const [{ getDbPool }, { createPgMarketplaceStore }] = await Promise.all([
+    import("@/lib/db"),
+    import("@/lib/marketplace-store-pg")
+  ]);
+  return createPgMarketplaceStore(getDbPool());
+}
 let writeQueue = Promise.resolve();
 
 /**
@@ -93,6 +113,9 @@ async function flush() {
 }
 
 export async function listMarketplaceListings() {
+  // A database failure must surface as an error, not as the sample listings.
+  const pg = await getPgStore();
+  if (pg) return pg.list();
   try {
     await ensureLoaded();
     return [...(cachedListings ?? [])];
@@ -103,6 +126,8 @@ export async function listMarketplaceListings() {
 }
 
 export async function getMarketplaceListingById(id: string): Promise<MarketplaceListing | null> {
+  const pg = await getPgStore();
+  if (pg) return pg.getById(id);
   await ensureLoaded();
   return (cachedListings ?? []).find((listing) => listing.id === id) ?? null;
 }
@@ -110,7 +135,6 @@ export async function getMarketplaceListingById(id: string): Promise<Marketplace
 export async function createMarketplaceListing(
   input: CreateListingInput
 ): Promise<MarketplaceListing> {
-  await ensureLoaded();
   const listing: MarketplaceListing = {
     id: buildListingId(),
     title: input.title.trim(),
@@ -125,24 +149,40 @@ export async function createMarketplaceListing(
     postedAt: new Date().toISOString(),
     description: input.description?.trim() || undefined,
     imageUrl: input.imageUrl?.trim() || undefined,
-    sellerId: input.sellerId ?? null
+    sellerId: input.sellerId ?? null,
+    revision: 1
   };
 
+  const pg = await getPgStore();
+  if (pg) return pg.create(listing);
+
+  await ensureLoaded();
   cachedListings = [listing, ...(cachedListings ?? [])];
   await flush();
   return listing;
 }
 
+/**
+ * Applies the keys present in `patch`. With `expectedRevision`, throws
+ * MarketplaceConflictError when the listing changed since it was read.
+ */
 export async function updateMarketplaceListing(
   id: string,
-  patch: UpdateListingInput
+  patch: UpdateListingInput,
+  expectedRevision?: number
 ): Promise<MarketplaceListing | null> {
+  const pg = await getPgStore();
+  if (pg) return pg.update(id, patch, expectedRevision);
+
   await ensureLoaded();
   const listings = cachedListings ?? [];
   const index = listings.findIndex((listing) => listing.id === id);
   if (index === -1) return null;
 
   const current = listings[index];
+  if (expectedRevision !== undefined && (current.revision ?? 1) !== expectedRevision) {
+    throw new MarketplaceConflictError();
+  }
   const updated: MarketplaceListing = {
     ...current,
     ...(patch.title !== undefined ? { title: patch.title.trim() } : {}),
@@ -155,7 +195,8 @@ export async function updateMarketplaceListing(
     ...(patch.status !== undefined ? { status: patch.status } : {}),
     ...(patch.description !== undefined ? { description: patch.description.trim() || undefined } : {}),
     ...(patch.imageUrl !== undefined ? { imageUrl: patch.imageUrl.trim() || undefined } : {}),
-    updatedAt: new Date().toISOString()
+    updatedAt: new Date().toISOString(),
+    revision: (current.revision ?? 1) + 1
   };
 
   listings[index] = updated;
@@ -164,11 +205,20 @@ export async function updateMarketplaceListing(
   return updated;
 }
 
-export async function deleteMarketplaceListing(id: string): Promise<boolean> {
+export async function deleteMarketplaceListing(
+  id: string,
+  expectedRevision?: number
+): Promise<boolean> {
+  const pg = await getPgStore();
+  if (pg) return pg.remove(id, expectedRevision);
+
   await ensureLoaded();
   const listings = cachedListings ?? [];
   const index = listings.findIndex((listing) => listing.id === id);
   if (index === -1) return false;
+  if (expectedRevision !== undefined && (listings[index].revision ?? 1) !== expectedRevision) {
+    throw new MarketplaceConflictError();
+  }
 
   listings.splice(index, 1);
   cachedListings = listings;
@@ -216,7 +266,8 @@ function normalizeMarketplaceListing(
     updatedAt: listing.updatedAt ? String(listing.updatedAt) : undefined,
     description: listing.description ? String(listing.description) : undefined,
     imageUrl: listing.imageUrl ? String(listing.imageUrl) : undefined,
-    sellerId: listing.sellerId ? String(listing.sellerId) : null
+    sellerId: listing.sellerId ? String(listing.sellerId) : null,
+    revision: Number.isInteger(listing.revision) ? listing.revision : 1
   };
 }
 

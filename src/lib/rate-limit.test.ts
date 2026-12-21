@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it } from "vitest";
-import { checkRateLimit, getClientIp, __resetRateLimitForTests } from "./rate-limit";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { checkRateLimit, checkSharedRateLimit, getClientIp, __resetRateLimitForTests } from "./rate-limit";
 
 describe("rate limiting", () => {
   afterEach(() => {
@@ -85,5 +85,28 @@ describe("client IP extraction", () => {
   it("returns unknown when no IP headers present", () => {
     const request = new Request("http://localhost/api/test");
     expect(getClientIp(request)).toBe("unknown");
+  });
+});
+
+describe("shared rate limiting", () => {
+  afterEach(() => {
+    __resetRateLimitForTests();
+    delete process.env.DATABASE_URL;
+  });
+
+  it("uses the in-memory limit when no database is configured", async () => {
+    const options = { limit: 2, windowMs: 60_000 };
+    expect((await checkSharedRateLimit("shared:a", options)).allowed).toBe(true);
+    expect((await checkSharedRateLimit("shared:a", options)).allowed).toBe(true);
+    expect((await checkSharedRateLimit("shared:a", options)).allowed).toBe(false);
+  });
+
+  it("still limits (in memory) when the database is unreachable", async () => {
+    // Port 1 refuses connections, so the shared store errors and must fall back.
+    process.env.DATABASE_URL = "postgres://u:p@127.0.0.1:1/db";
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const options = { limit: 1, windowMs: 60_000 };
+    expect((await checkSharedRateLimit("shared:b", options)).allowed).toBe(true);
+    expect((await checkSharedRateLimit("shared:b", options)).allowed).toBe(false);
   });
 });

@@ -16,16 +16,25 @@ import {
   isMarketplaceAdmin
 } from "@/lib/marketplace-authz";
 import { isAllowedMarketplaceImageUrl, isValidHttpUrl } from "@/lib/marketplace-images";
-import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { checkSharedRateLimit, getClientIp } from "@/lib/rate-limit";
 import {
+  MarketplaceConflictError,
   deleteMarketplaceListing,
   getMarketplaceListingById,
   updateMarketplaceListing
 } from "@/lib/marketplace-store";
 
+const CONFLICT_RESPONSE = {
+  error: "This listing changed since you loaded it. Reload and try again."
+};
+
 type RouteContext = {
   params: Promise<{ id: string }>;
 };
+
+function parseRevision(value: unknown): number | null {
+  return typeof value === "number" && Number.isInteger(value) && value >= 1 ? value : null;
+}
 
 export async function PATCH(request: Request, context: RouteContext) {
   const { id } = await context.params;
@@ -42,7 +51,7 @@ export async function PATCH(request: Request, context: RouteContext) {
     );
   }
 
-  const rateLimit = checkRateLimit(
+  const rateLimit = await checkSharedRateLimit(
     `marketplace:patch:${getClientIp(request)}`,
     {
       limit: Number.parseInt(process.env.MARKETPLACE_WRITE_RATE_LIMIT_MAX || "10", 10),
@@ -157,6 +166,14 @@ export async function PATCH(request: Request, context: RouteContext) {
     }
   }
 
+  // The revision the caller's view was based on. Required on every edit so
+  // a stale form never overwrites newer changes, and an admin never approves
+  // content they did not review.
+  const baseRevision = parseRevision(payload?.revision);
+  if (baseRevision === null) {
+    errors.push("revision is required and must be a positive integer");
+  }
+
   if (payload?.status !== undefined) {
     if (!isModerationStatus(payload.status)) {
       errors.push("status must be approved, pending, or hidden");
@@ -184,6 +201,11 @@ export async function PATCH(request: Request, context: RouteContext) {
   }
 
   const isAdmin = isMarketplaceAdmin(sessionUser.id);
+  const currentRevision = existing.revision ?? 1;
+
+  if (baseRevision !== currentRevision) {
+    return NextResponse.json(CONFLICT_RESPONSE, { status: 409 });
+  }
 
   // Only treat this as a moderation action when status is actually
   // CHANGING - the seller edit form always echoes the current status back
@@ -211,7 +233,16 @@ export async function PATCH(request: Request, context: RouteContext) {
     patch.status = "pending";
   }
 
-  const updated = await updateMarketplaceListing(id, patch);
+  // Written only if the row is still the one the checks above ran against.
+  let updated;
+  try {
+    updated = await updateMarketplaceListing(id, patch, currentRevision);
+  } catch (error) {
+    if (error instanceof MarketplaceConflictError) {
+      return NextResponse.json(CONFLICT_RESPONSE, { status: 409 });
+    }
+    throw error;
+  }
   if (!updated) {
     return NextResponse.json({ error: "Listing not found" }, { status: 404 });
   }
@@ -237,7 +268,7 @@ export async function DELETE(request: Request, context: RouteContext) {
     );
   }
 
-  const rateLimit = checkRateLimit(
+  const rateLimit = await checkSharedRateLimit(
     `marketplace:delete:${getClientIp(request)}`,
     {
       limit: Number.parseInt(process.env.MARKETPLACE_WRITE_RATE_LIMIT_MAX || "10", 10),
@@ -259,6 +290,17 @@ export async function DELETE(request: Request, context: RouteContext) {
     );
   }
 
+  // The revision the caller saw, so a delete never removes a newer version.
+  const baseRevision = parseRevision(
+    Number(new URL(request.url).searchParams.get("revision") ?? Number.NaN)
+  );
+  if (baseRevision === null) {
+    return NextResponse.json(
+      { error: "Invalid payload", errors: ["revision is required and must be a positive integer"] },
+      { status: 400 }
+    );
+  }
+
   const existing = await getMarketplaceListingById(id);
   if (!existing) {
     return NextResponse.json({ error: "Listing not found" }, { status: 404 });
@@ -272,7 +314,18 @@ export async function DELETE(request: Request, context: RouteContext) {
     );
   }
 
-  await deleteMarketplaceListing(id);
+  if (baseRevision !== (existing.revision ?? 1)) {
+    return NextResponse.json(CONFLICT_RESPONSE, { status: 409 });
+  }
+
+  try {
+    await deleteMarketplaceListing(id, baseRevision);
+  } catch (error) {
+    if (error instanceof MarketplaceConflictError) {
+      return NextResponse.json(CONFLICT_RESPONSE, { status: 409 });
+    }
+    throw error;
+  }
   return NextResponse.json({ message: "Listing deleted" });
 }
 

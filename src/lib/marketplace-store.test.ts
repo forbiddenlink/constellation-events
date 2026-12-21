@@ -144,3 +144,72 @@ describe("marketplace store seed fallback", () => {
     delete process.env.MARKETPLACE_DATA_DIR;
   });
 });
+
+describe("marketplace store revisions", () => {
+  afterEach(() => {
+    delete process.env.MARKETPLACE_DATA_DIR;
+  });
+
+  const input = {
+    title: "Revision Listing",
+    tag: "Visual",
+    category: "telescope" as const,
+    condition: "good" as const,
+    priceUsd: 300,
+    city: "Reno, NV",
+    shipping: true,
+    description: "Has a description"
+  };
+
+  it("bumps the revision on every write", async () => {
+    const store = await loadStore(await mkdtemp(path.join(tmpdir(), "constellation-mkp-")));
+    const created = await store.createMarketplaceListing(input);
+    expect(created.revision).toBe(1);
+    const updated = await store.updateMarketplaceListing(created.id, { priceUsd: 250 });
+    expect(updated?.revision).toBe(2);
+  });
+
+  it("refuses an update based on a stale revision", async () => {
+    const store = await loadStore(await mkdtemp(path.join(tmpdir(), "constellation-mkp-")));
+    const created = await store.createMarketplaceListing(input);
+    await store.updateMarketplaceListing(created.id, { priceUsd: 250 });
+
+    await expect(
+      store.updateMarketplaceListing(created.id, { status: "approved" }, created.revision)
+    ).rejects.toBeInstanceOf(store.MarketplaceConflictError);
+    expect((await store.getMarketplaceListingById(created.id))?.status).toBe("approved");
+  });
+
+  it("refuses a delete based on a stale revision", async () => {
+    const store = await loadStore(await mkdtemp(path.join(tmpdir(), "constellation-mkp-")));
+    const created = await store.createMarketplaceListing(input);
+    await store.updateMarketplaceListing(created.id, { priceUsd: 250 });
+
+    await expect(
+      store.deleteMarketplaceListing(created.id, created.revision)
+    ).rejects.toBeInstanceOf(store.MarketplaceConflictError);
+    expect(await store.getMarketplaceListingById(created.id)).not.toBeNull();
+  });
+
+  it("clears the description when an empty string is sent", async () => {
+    const store = await loadStore(await mkdtemp(path.join(tmpdir(), "constellation-mkp-")));
+    const created = await store.createMarketplaceListing(input);
+    const updated = await store.updateMarketplaceListing(created.id, { description: "" });
+    expect(updated?.description).toBeUndefined();
+  });
+});
+
+describe("marketplace store on Postgres", () => {
+  afterEach(() => {
+    delete process.env.DATABASE_URL;
+  });
+
+  it("surfaces a database failure instead of returning the sample listings", async () => {
+    vi.resetModules();
+    // Nothing listens on port 1, so every query fails.
+    process.env.DATABASE_URL = "postgres://nobody:nothing@127.0.0.1:1/none";
+    const store = await import("@/lib/marketplace-store");
+
+    await expect(store.listMarketplaceListings()).rejects.toThrow();
+  });
+});
