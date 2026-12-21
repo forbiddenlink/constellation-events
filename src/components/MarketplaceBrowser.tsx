@@ -192,7 +192,7 @@ export default function MarketplaceBrowser() {
   const [authEmail, setAuthEmail] = useState("");
   const [authPassword, setAuthPassword] = useState("");
   const [authName, setAuthName] = useState("");
-  const [authStatus, setAuthStatus] = useState<"idle" | "pending" | "error">("idle");
+  const [authStatus, setAuthStatus] = useState<"idle" | "pending" | "error" | "verify">("idle");
   const [authError, setAuthError] = useState("");
   const [sellerForm, setSellerForm] = useState({ ...SELLER_FORM_DEFAULTS });
   // Bumped after a create or a manage-panel write so "Your listings" reloads.
@@ -400,14 +400,26 @@ export default function MarketplaceBrowser() {
     setAuthStatus("pending");
     setAuthError("");
 
-    const { error } =
+    const { data, error } =
       authMode === "signIn"
         ? await signIn.email({ email: authEmail, password: authPassword })
         : await signUp.email({ email: authEmail, password: authPassword, name: authName });
 
     if (error) {
       setAuthStatus("error");
-      setAuthError(error.message ?? "Could not authenticate. Try again.");
+      // Sign-in with an unconfirmed address re-sends the confirmation email.
+      setAuthError(
+        error.code === "EMAIL_NOT_VERIFIED"
+          ? "Confirm your email first. We sent you a new confirmation link."
+          : error.message ?? "Could not authenticate. Try again."
+      );
+      return;
+    }
+
+    // Sign-up returns no session token while the address is unconfirmed.
+    if (authMode === "signUp" && data && !("token" in data && data.token)) {
+      setAuthStatus("verify");
+      setAuthPassword("");
       return;
     }
 
@@ -695,7 +707,17 @@ export default function MarketplaceBrowser() {
                   {authMode === "signIn" ? "Sign in" : "Create account"}
                 </button>
                 {authStatus === "error" && (
-                  <p className="text-[11px] text-red-400">{authError}</p>
+                  <p role="alert" className="text-[11px] text-red-400">{authError}</p>
+                )}
+                {authStatus === "verify" && (
+                  <p role="status" className="text-[11px] text-aurora">
+                    Check your inbox to confirm your email, then sign in.
+                  </p>
+                )}
+                {authMode === "signIn" && (
+                  <a href="/reset-password" className="block text-[11px] text-starlight/60 underline hover:text-aurora">
+                    Forgot password?
+                  </a>
                 )}
               </form>
             )}
