@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { errors } from '@/lib/api-response'
+import { sendEmail } from '@/lib/email'
 import { validateOrigin } from '@/lib/marketplace-auth'
 import { checkSharedRateLimit, getClientIp } from '@/lib/rate-limit'
 
@@ -7,7 +8,6 @@ const MAX = { name: 100, email: 200, subject: 150, message: 5000 } as const
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 // 5 messages per client per hour: enough for a person, too few to use the form as a relay.
 const RATE_LIMIT = { limit: 5, windowMs: 60 * 60 * 1000 }
-const DEFAULT_FROM = 'Constellation <contact@constellationevents.app>'
 
 function field(payload: Record<string, unknown> | null, key: string): string {
   const value = payload?.[key]
@@ -51,20 +51,14 @@ export async function POST(request: Request) {
     )
   }
 
-  const response = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      from: process.env.CONTACT_FROM_EMAIL || DEFAULT_FROM,
-      to: [to],
-      reply_to: email,
-      subject: `[Contact] ${subject || 'Message from the contact form'}`,
-      text: `From: ${name} <${email}>\n\n${message}`,
-    }),
-  }).catch(() => null)
+  const sent = await sendEmail({
+    to,
+    replyTo: email,
+    subject: `[Contact] ${subject || 'Message from the contact form'}`,
+    text: `From: ${name} <${email}>\n\n${message}`,
+  })
 
-  if (!response?.ok) {
-    console.error('[contact] Resend send failed', response?.status ?? 'network error')
+  if (!sent) {
     return NextResponse.json(
       { error: 'Your message could not be sent. Try again later.' },
       { status: 502 }

@@ -2,10 +2,9 @@ import "./globals.css";
 import type { Metadata, Viewport } from "next";
 import { Space_Grotesk, DM_Serif_Display, JetBrains_Mono, Instrument_Sans, Reenie_Beanie } from "next/font/google";
 import { clsx } from "clsx";
-import { Analytics } from "@vercel/analytics/react";
-import { SpeedInsights } from "@vercel/speed-insights/next";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 import SiteChrome from "@/components/SiteChrome";
+import Telemetry from "@/components/Telemetry";
 import { logConfigStatus } from "@/lib/config";
 import { getSiteUrl } from "@/lib/site-url";
 
@@ -122,8 +121,7 @@ export default function RootLayout({
         <a href="#main-content" className="skip-to-content">Skip to content</a>
         <NuqsAdapter>
           <SiteChrome>{children}</SiteChrome>
-          <Analytics />
-          <SpeedInsights />
+          <Telemetry />
         </NuqsAdapter>
       </body>
     </html>

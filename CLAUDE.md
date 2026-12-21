@@ -11,7 +11,7 @@ R2-backed image uploads.
 - Next.js ^16.3.4 (App Router), TypeScript, Tailwind CSS 4
 - pnpm (`packageManager: pnpm@10.34.5`)
 - better-auth, pg + better-sqlite3, Cloudflare R2 (`@aws-sdk/client-s3`)
-- Trigger.dev, Sentry, Axiom
+- Sentry, Axiom
 - Vitest (unit) + Playwright (e2e, Chromium only)
 - ESLint (`next/core-web-vitals`) and Biome are both configured; `pnpm lint`
   runs ESLint only
@@ -71,7 +71,7 @@ Key ones: `NEXT_PUBLIC_MAPBOX_TOKEN` (map), `NEXT_PUBLIC_LIGHTPOLLUTION_TILES`
 (R2-hosted tile overlay), `OPENWEATHER_API_KEY` (optional per
 `src/lib/config.ts`, falls back to Open-Meteo), `NASA_API_KEY` (`DEMO_KEY`
 works with lower limits), `R2_*` (bucket/tile hosting + marketplace images),
-`TRIGGER_*`, `RESEND_API_KEY`, `AXIOM_TOKEN`, `NEXT_PUBLIC_POSTHOG_*`.
+`RESEND_API_KEY`, `AXIOM_TOKEN`, `NEXT_PUBLIC_POSTHOG_*`.
 `MARKETPLACE_*` vars (write token, rate limits, image limits) are optional
 overrides, default is `data/marketplace`.
 

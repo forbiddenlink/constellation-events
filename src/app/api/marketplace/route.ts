@@ -187,12 +187,6 @@ export async function POST(request: Request) {
     sellerId: sessionUser.id,
   });
 
-  // Trigger event ingestion background job
-  const { ingestEventsForListing } = await import("@/trigger/ingest-events");
-  ingestEventsForListing
-    .trigger({ listingId: listing.id })
-    .catch((err) => console.error("Trigger job error:", err));
-
   return NextResponse.json(
     {
       listing,
