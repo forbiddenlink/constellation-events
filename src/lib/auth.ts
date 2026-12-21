@@ -1,8 +1,12 @@
 import { betterAuth } from "better-auth";
 import { getDbPool } from "@/lib/db";
+import { getProductionOrigins } from "@/lib/site-url";
 
 export const auth = betterAuth({
   database: getDbPool(),
+  // baseURL (BETTER_AUTH_URL) is one host; the site is also served on the
+  // production domain and per-deployment hosts, so sign-in must accept those.
+  trustedOrigins: getProductionOrigins(),
   emailAndPassword: {
     enabled: true,
     minPasswordLength: 8,

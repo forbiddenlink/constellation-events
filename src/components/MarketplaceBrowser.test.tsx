@@ -229,15 +229,17 @@ describe("MarketplaceBrowser", () => {
     }, { timeout: TIMEOUT });
   });
 
-  it("shows contact seller button for selected listing", async () => {
+  it("links the selected listing to the contact form with the listing in the subject", async () => {
     mockFetch.mockImplementation(() => mockJsonResponse(mockMarketplaceData));
 
     render(<MarketplaceBrowser />);
 
     await waitFor(() => {
-      const buttons = screen.getAllByText("Email the site about this listing");
-      expect(buttons.length).toBeGreaterThanOrEqual(1);
+      const links = screen.getAllByRole("link", { name: "Ask about this listing" });
+      expect(links.length).toBeGreaterThanOrEqual(1);
+      expect(links[0].getAttribute("href")).toMatch(/^\/contact\?subject=/);
     }, { timeout: TIMEOUT });
+    expect(document.querySelector('a[href^="mailto:"]')).toBeNull();
   });
 
   it("handles fetch error gracefully", async () => {

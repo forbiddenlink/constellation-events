@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import SectionHeading from "@/components/SectionHeading";
 
 export const metadata: Metadata = {
@@ -128,8 +129,8 @@ export default function PrivacyPage() {
         <section className="about-section">
           <h2>Contact</h2>
           <p>
-            For privacy inquiries or data requests, write to{" "}
-            <a href="mailto:privacy@constellation.app">privacy@constellation.app</a>
+            For privacy inquiries or data requests, use the{" "}
+            <Link href="/contact">contact form</Link>.
           </p>
         </section>
 

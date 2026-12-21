@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
+import { getProductionOrigins } from "@/lib/site-url";
 
 const WRITE_TOKEN_HEADER = "x-marketplace-write-token";
 
@@ -132,14 +133,7 @@ function getAllowedOrigins(): string[] {
 
   // Default to same-origin only in production, allow localhost in development
   if (process.env.NODE_ENV === "production") {
-    // VERCEL_URL is the per-deployment host, so the public domains are listed too.
-    const { VERCEL_URL, VERCEL_PROJECT_PRODUCTION_URL } = process.env;
-    return [
-      VERCEL_URL && `https://${VERCEL_URL}`,
-      VERCEL_PROJECT_PRODUCTION_URL && `https://${VERCEL_PROJECT_PRODUCTION_URL}`,
-      process.env.NEXT_PUBLIC_SITE_URL,
-      process.env.NEXT_PUBLIC_APP_URL
-    ].filter((value): value is string => Boolean(value));
+    return getProductionOrigins();
   }
 
   return ["http://localhost:3000", "http://127.0.0.1:3000"];

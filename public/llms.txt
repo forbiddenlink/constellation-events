@@ -5,14 +5,14 @@
 It combines astronomical data sources (JPL Horizons, astronomy-engine, NOAA SWPC, NASA APOD, Celestrak) to plan a night of observing.
 
 ## Explore
-- [Constellation](https://constellation-events.vercel.app/): tonight's sky highlights
-- [Events](https://constellation-events.vercel.app/events): meteor showers, moon phases, conjunctions and eclipses
-- [Observation planner](https://constellation-events.vercel.app/planner): best viewing window and recommendations for tonight
-- [Dark-sky locations](https://constellation-events.vercel.app/locations): find darker skies nearby
-- [Gear marketplace](https://constellation-events.vercel.app/marketplace): browse and list telescopes, mounts, cameras and eyepieces
+- [Constellation](https://constellationevents.app/): tonight's sky highlights
+- [Events](https://constellationevents.app/events): meteor showers, moon phases, conjunctions and eclipses
+- [Observation planner](https://constellationevents.app/planner): best viewing window and recommendations for tonight
+- [Dark-sky locations](https://constellationevents.app/locations): find darker skies nearby
+- [Gear marketplace](https://constellationevents.app/marketplace): browse and list telescopes, mounts, cameras and eyepieces
 
 ## Optional
-- [About](https://constellation-events.vercel.app/about): about the project
-- [Contact](https://constellation-events.vercel.app/contact): get in touch
-- [Privacy](https://constellation-events.vercel.app/privacy): how data is handled
+- [About](https://constellationevents.app/about): about the project
+- [Contact](https://constellationevents.app/contact): get in touch
+- [Privacy](https://constellationevents.app/privacy): how data is handled
 - [Source on GitHub](https://github.com/forbiddenlink/constellation-events): code and README

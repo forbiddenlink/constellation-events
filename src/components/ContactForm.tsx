@@ -3,36 +3,45 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 
-export default function ContactForm() {
-  const [form, setForm] = useState({ name: "", email: "", subject: "", message: "" });
-  const [sent, setSent] = useState(false);
+type Status = "idle" | "sending" | "sent" | "error";
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+export default function ContactForm({ defaultSubject = "" }: { defaultSubject?: string }) {
+  const empty = { name: "", email: "", subject: defaultSubject, message: "", website: "" };
+  const [form, setForm] = useState(empty);
+  const [status, setStatus] = useState<Status>("idle");
+  const [error, setError] = useState("");
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const subject = encodeURIComponent(form.subject || "Constellation Contact Form");
-    const body = encodeURIComponent(
-      `Name: ${form.name}\nEmail: ${form.email}\n\n${form.message}`
-    );
-    window.open(`mailto:hello@constellation.app?subject=${subject}&body=${body}`, "_self");
-    setSent(true);
+    setStatus("sending");
+    setError("");
+    const response = await fetch("/api/contact", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(form),
+    }).catch(() => null);
+    if (response?.ok) {
+      setStatus("sent");
+      return;
+    }
+    const body = (await response?.json().catch(() => null)) as { error?: string } | null;
+    setError(body?.error ?? "Your message could not be sent. Try again later.");
+    setStatus("error");
   }
 
-  if (sent) {
+  if (status === "sent") {
     return (
       <section className="about-section">
         <div>
           <div className="eyebrow">Send a Message</div>
         </div>
         <div>
-        <div className="text-aurora text-lg font-semibold">Message prepared</div>
+        <div className="text-aurora text-lg font-semibold">Message sent</div>
         <p className="mt-2 text-sm text-starlight/60">
-          Your email app should have opened with a pre-filled message.
-        </p>
-        <p className="mt-2 text-xs text-starlight/55">
-          If it didn&apos;t open, email <a href="mailto:hello@constellation.app" className="text-aurora hover:underline">hello@constellation.app</a> directly.
+          Replies go to the email address you entered.
         </p>
         <button
-          onClick={() => { setSent(false); setForm({ name: "", email: "", subject: "", message: "" }); }}
+          onClick={() => { setStatus("idle"); setForm(empty); }}
           className="button-ghost mt-4"
         >
           Send another message
@@ -91,9 +100,22 @@ export default function ContactForm() {
             placeholder="Your message..."
           />
         </label>
+        <input
+          type="text"
+          name="website"
+          value={form.website}
+          onChange={(e) => setForm({ ...form, website: e.target.value })}
+          tabIndex={-1}
+          autoComplete="off"
+          aria-hidden="true"
+          className="hidden"
+        />
+        {status === "error" && (
+          <p role="alert" className="text-sm text-ember">{error}</p>
+        )}
         <div className="flex justify-end">
-          <button type="submit" className="button-primary">
-            Open in email app
+          <button type="submit" className="button-primary" disabled={status === "sending"}>
+            {status === "sending" ? "Sending..." : "Send message"}
           </button>
         </div>
       </form>
