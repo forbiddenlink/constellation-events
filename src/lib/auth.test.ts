@@ -106,8 +106,35 @@ describe('auth', () => {
     await flush()
 
     const keys = checkSharedRateLimit.mock.calls.map(([key]) => key)
-    expect(keys).toContain('auth-email:to:ada@example.com')
-    expect(keys).toContain('auth-email:ip:203.0.113.9')
+    expect(keys).toEqual([
+      'auth-email:ip:203.0.113.9',
+      'auth-email:reset:to:ada@example.com:ip:203.0.113.9',
+      'auth-email:reset:to:ada@example.com',
+    ])
+  })
+
+  it('does not spend the recipient allowance when the client is over its limit', async () => {
+    checkSharedRateLimit.mockResolvedValueOnce({ allowed: false })
+    const auth = await loadAuth()
+    const request = new Request('https://x/api/auth/request-password-reset', {
+      headers: { 'x-real-ip': '203.0.113.9' },
+    })
+
+    await auth.options.emailAndPassword?.sendResetPassword?.({ user, url: 'https://x/r', token: 't' } as never, request)
+    await flush()
+
+    expect(checkSharedRateLimit).toHaveBeenCalledTimes(1)
+    expect(sendEmail).not.toHaveBeenCalled()
+  })
+
+  it('counts reset and verification emails in separate buckets', async () => {
+    const auth = await loadAuth()
+
+    await auth.options.emailVerification?.sendVerificationEmail?.({ user, url: 'https://x/v', token: 't' } as never, undefined)
+    await flush()
+
+    const keys = checkSharedRateLimit.mock.calls.map(([key]) => key)
+    expect(keys.every((key) => key.startsWith('auth-email:verify:'))).toBe(true)
   })
 
   it('does not send when a limit is exceeded', async () => {

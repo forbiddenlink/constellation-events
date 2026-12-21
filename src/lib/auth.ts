@@ -5,32 +5,48 @@ import { getDbPool } from "@/lib/db";
 import { checkSharedRateLimit, getClientIp } from "@/lib/rate-limit";
 import { getProductionOrigins } from "@/lib/site-url";
 
-// Per recipient and per client, so the reset and verification endpoints
-// cannot be used to flood an inbox or burn the sending quota. Shared across
-// instances through the database-backed limiter.
+// Shared across instances through the database-backed limiter, so the reset
+// and verification endpoints cannot flood an inbox or burn the sending quota.
+// Checked in order and stopped at the first refusal: a client over its limit
+// never spends a recipient's allowance. The strict per-recipient limit is keyed
+// on the client too, so one client cannot lock the owner out; a higher
+// recipient-wide ceiling still caps a distributed flood.
+const HOUR = 60 * 60 * 1000;
 const AUTH_EMAIL_LIMITS = {
-  recipient: { limit: 3, windowMs: 60 * 60 * 1000 },
-  client: { limit: 10, windowMs: 60 * 60 * 1000 },
+  client: { limit: 10, windowMs: HOUR },
+  recipientFromClient: { limit: 3, windowMs: HOUR },
+  recipient: { limit: 10, windowMs: HOUR },
 };
 
-async function sendIfAllowed(email: OutgoingEmail, request?: Request): Promise<void> {
-  const checks = [checkSharedRateLimit(`auth-email:to:${email.to.trim().toLowerCase()}`, AUTH_EMAIL_LIMITS.recipient)];
-  if (request) checks.push(checkSharedRateLimit(`auth-email:ip:${getClientIp(request)}`, AUTH_EMAIL_LIMITS.client));
-  const results = await Promise.all(checks);
-  if (results.some((result) => !result.allowed)) {
-    console.warn("[auth] account email rate limited");
-    return;
+type AuthEmailKind = "reset" | "verify";
+
+async function sendIfAllowed(kind: AuthEmailKind, email: OutgoingEmail, request?: Request): Promise<void> {
+  const to = `auth-email:${kind}:to:${email.to.trim().toLowerCase()}`;
+  const ip = request ? getClientIp(request) : null;
+  const checks: Array<[string, { limit: number; windowMs: number }]> = ip
+    ? [
+        [`auth-email:ip:${ip}`, AUTH_EMAIL_LIMITS.client],
+        [`${to}:ip:${ip}`, AUTH_EMAIL_LIMITS.recipientFromClient],
+        [to, AUTH_EMAIL_LIMITS.recipient],
+      ]
+    : [[to, AUTH_EMAIL_LIMITS.recipient]];
+  for (const [key, limit] of checks) {
+    const result = await checkSharedRateLimit(key, limit);
+    if (!result.allowed) {
+      console.warn("[auth] account email rate limited");
+      return;
+    }
   }
   await sendEmail(email);
 }
 
 // Send after the response so the reply time does not reveal whether an
 // account exists. Outside a request (tests, scripts) send directly.
-function sendInBackground(email: OutgoingEmail, request?: Request): void {
+function sendInBackground(kind: AuthEmailKind, email: OutgoingEmail, request?: Request): void {
   try {
-    after(() => sendIfAllowed(email, request));
+    after(() => sendIfAllowed(kind, email, request));
   } catch {
-    void sendIfAllowed(email, request);
+    void sendIfAllowed(kind, email, request);
   }
 }
 
@@ -47,7 +63,7 @@ export const auth = betterAuth({
     requireEmailVerification: isEmailConfigured(),
     revokeSessionsOnPasswordReset: true,
     sendResetPassword: async ({ user, url }, request) => {
-      sendInBackground({
+      sendInBackground("reset", {
         to: user.email,
         subject: "Reset your Constellation password",
         text: `Someone asked to reset the password for this account.\n\nSet a new password: ${url}\n\nThe link expires in one hour. If you did not ask for this, ignore this email.`,
@@ -62,7 +78,7 @@ export const auth = betterAuth({
     // password reset, which replaces that password and signs out its sessions.
     autoSignInAfterVerification: false,
     sendVerificationEmail: async ({ user, url }, request) => {
-      sendInBackground({
+      sendInBackground("verify", {
         to: user.email,
         subject: "Confirm your Constellation email",
         text: `Confirm this address to finish setting up your Constellation account: ${url}\n\nA password was chosen when the account was created. If you did not create it, do not confirm. To take over the address, use "Forgot password?" on the sign-in form instead.`,

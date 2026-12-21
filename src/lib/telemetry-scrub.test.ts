@@ -24,4 +24,12 @@ describe('telemetry scrub', () => {
 
     expect(JSON.stringify(event)).not.toContain('abc')
   })
+
+  it('redacts a token at the start of a query string and under a token key', () => {
+    const event = scrubSentryEvent({
+      request: { query_string: 'token=abc&x=1', data: { token: 'def' } },
+    })
+
+    expect(JSON.stringify(event)).not.toMatch(/abc|def/)
+  })
 })
