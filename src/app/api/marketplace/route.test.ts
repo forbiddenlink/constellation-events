@@ -129,6 +129,41 @@ describe("marketplace route", () => {
     expect(body.listing?.sellerId).toBe("user-1");
   });
 
+  it("returns only the signed-in seller's listings, in every status, for mine=1", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "constellation-mkp-route-"));
+    const { GET } = await loadRoute({
+      dataDir: dir,
+      sessionUser: { id: "user-1" }
+    });
+    const { createMarketplaceListing } = await import("@/lib/marketplace-store");
+    const base = {
+      tag: "Visual",
+      category: "telescope" as const,
+      condition: "good" as const,
+      priceUsd: 300,
+      city: "Reno, NV",
+      shipping: true
+    };
+    await createMarketplaceListing({ ...base, title: "Mine pending", sellerId: "user-1", status: "pending" });
+    await createMarketplaceListing({ ...base, title: "Someone else's", sellerId: "user-2", status: "pending" });
+
+    const response = await GET(new Request("http://localhost/api/marketplace?mine=1"));
+    const body = (await response.json()) as {
+      listings: Array<{ title: string; status: string; isOwner?: boolean }>;
+    };
+
+    expect(response.status).toBe(200);
+    expect(body.listings.map((l) => l.title)).toEqual(["Mine pending"]);
+    expect(body.listings[0].isOwner).toBe(true);
+  });
+
+  it("rejects mine=1 without a session", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "constellation-mkp-route-"));
+    const { GET } = await loadRoute({ dataDir: dir, sessionUser: null });
+    const response = await GET(new Request("http://localhost/api/marketplace?mine=1"));
+    expect(response.status).toBe(401);
+  });
+
   it("creates an approved listing when the session user is an admin", async () => {
     const dir = await mkdtemp(path.join(tmpdir(), "constellation-mkp-route-"));
     const { POST } = await loadRoute({

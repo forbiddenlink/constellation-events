@@ -9,7 +9,7 @@ import {
 } from "@/lib/marketplace-auth";
 import { getMarketplaceSessionUser } from "@/lib/marketplace-authz";
 import { normalizeUrlBase } from "@/lib/marketplace-images";
-import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { checkSharedRateLimit, getClientIp } from "@/lib/rate-limit";
 
 const DEFAULT_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 const DEFAULT_IMAGE_PREFIX = "marketplace/images";
@@ -47,7 +47,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const rateLimit = checkRateLimit(`marketplace:upload:${getClientIp(request)}`, {
+  const rateLimit = await checkSharedRateLimit(`marketplace:upload:${getClientIp(request)}`, {
     limit: Number.parseInt(process.env.MARKETPLACE_WRITE_RATE_LIMIT_MAX || "10", 10),
     windowMs: Number.parseInt(process.env.MARKETPLACE_WRITE_RATE_LIMIT_WINDOW_MS || "60000", 10)
   });

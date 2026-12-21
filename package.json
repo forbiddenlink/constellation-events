@@ -18,7 +18,8 @@
     "biome:format": "biome format . --write",
     "test:coverage": "vitest run --coverage",
     "analyze": "ANALYZE=true next build",
-    "postbuild": "next-sitemap"
+    "postbuild": "next-sitemap",
+    "db:migrate": "node scripts/db-migrate.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1121.0",

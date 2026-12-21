@@ -21,7 +21,7 @@ import {
   isAllowedMarketplaceImageUrl,
   isValidHttpUrl,
 } from "@/lib/marketplace-images";
-import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { checkSharedRateLimit, getClientIp } from "@/lib/rate-limit";
 import {
   createMarketplaceListing,
   listMarketplaceListings,
@@ -34,17 +34,28 @@ export async function GET(request: Request) {
   // scope=all (moderation view) is also reachable by a signed-in admin
   // session, not only the legacy write token - the token stays as a
   // fallback for any existing caller that used it.
+  // The write token is a server-held operator secret, so it counts as admin here.
   const sessionUser = await getMarketplaceSessionUser(request);
   const isSessionAdmin = sessionUser ? isMarketplaceAdmin(sessionUser.id) : false;
+  // mine=1: the signed-in seller's own listings in every status (pending,
+  // hidden), so they can see and edit what is waiting for review.
+  const mine = searchParams.get("mine") === "1";
+  if (mine && !sessionUser) {
+    return NextResponse.json({ error: "Sign in required" }, { status: 401 });
+  }
   const filters = {
     ...parsedFilters,
     visibility:
-      parsedFilters.visibility === "all" &&
-      ((writeAuth.allowed && writeAuth.writeProtected) || isSessionAdmin)
+      mine ||
+      (parsedFilters.visibility === "all" &&
+        ((writeAuth.allowed && writeAuth.writeProtected) || isSessionAdmin))
         ? "all"
         : "public",
   } as const;
-  const source = await listMarketplaceListings();
+  const allListings = await listMarketplaceListings();
+  const source = mine
+    ? allListings.filter((listing) => listing.sellerId === sessionUser?.id)
+    : allListings;
   // sellerId is an internal auth user id, so only say whether it is the viewer.
   const listings = getMarketplaceListings(filters, source).map(
     ({ sellerId, ...listing }) => ({
@@ -57,6 +68,7 @@ export async function GET(request: Request) {
     listings,
     count: listings.length,
     filters,
+    viewer: { isAdmin: isSessionAdmin },
     auth: {
       writeProtected: isMarketplaceWriteProtected(),
       tokenHeader: getMarketplaceWriteTokenHeaderName(),
@@ -82,7 +94,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const rateLimit = checkRateLimit(`marketplace:post:${getClientIp(request)}`, {
+  const rateLimit = await checkSharedRateLimit(`marketplace:post:${getClientIp(request)}`, {
     limit: Number.parseInt(
       process.env.MARKETPLACE_WRITE_RATE_LIMIT_MAX || "10",
       10,

@@ -87,7 +87,7 @@ describe("marketplace id route", () => {
           "Content-Type": "application/json",
           Origin: "http://localhost:3000"
         },
-        body: JSON.stringify({ priceUsd: 499, condition: "excellent" })
+        body: JSON.stringify({ priceUsd: 499, condition: "excellent", revision: created.revision })
       }),
       { params: Promise.resolve({ id: created.id }) }
     );
@@ -125,7 +125,7 @@ describe("marketplace id route", () => {
           "Content-Type": "application/json",
           Origin: "http://localhost:3000"
         },
-        body: JSON.stringify({ priceUsd: 1 })
+        body: JSON.stringify({ priceUsd: 1, revision: created.revision })
       }),
       { params: Promise.resolve({ id: created.id }) }
     );
@@ -157,7 +157,7 @@ describe("marketplace id route", () => {
           "Content-Type": "application/json",
           Origin: "http://localhost:3000"
         },
-        body: JSON.stringify({ priceUsd: 1 })
+        body: JSON.stringify({ priceUsd: 1, revision: created.revision })
       }),
       { params: Promise.resolve({ id: created.id }) }
     );
@@ -189,7 +189,7 @@ describe("marketplace id route", () => {
           "Content-Type": "application/json",
           Origin: "http://localhost:3000"
         },
-        body: JSON.stringify({ status: "hidden" })
+        body: JSON.stringify({ status: "hidden", revision: created.revision })
       }),
       { params: Promise.resolve({ id: created.id }) }
     );
@@ -197,6 +197,68 @@ describe("marketplace id route", () => {
     const body = (await response.json()) as { listing?: { status?: string } };
     expect(response.status).toBe(200);
     expect(body.listing?.status).toBe("hidden");
+  });
+
+  it("requires the reviewed revision for a moderation change", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "constellation-mkp-patch-"));
+    const { PATCH, createMarketplaceListing } = await loadPatchRoute({
+      dataDir: dir,
+      sessionUser: { id: "admin-1" },
+      adminUserIds: "admin-1"
+    });
+    const created = await createMarketplaceListing({
+      title: "Pending Listing",
+      tag: "Visual",
+      category: "telescope",
+      condition: "good",
+      priceUsd: 420,
+      city: "Reno, NV",
+      shipping: true,
+      status: "pending"
+    });
+
+    const response = await PATCH(
+      new Request(`http://localhost/api/marketplace/${created.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Origin: "http://localhost:3000" },
+        body: JSON.stringify({ status: "approved" })
+      }),
+      { params: Promise.resolve({ id: created.id }) }
+    );
+
+    expect(response.status).toBe(400);
+  });
+
+  it("refuses to approve a listing the seller edited after the admin loaded it", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "constellation-mkp-patch-"));
+    const { PATCH, createMarketplaceListing, updateMarketplaceListing } = await loadPatchRoute({
+      dataDir: dir,
+      sessionUser: { id: "admin-1" },
+      adminUserIds: "admin-1"
+    });
+    const created = await createMarketplaceListing({
+      title: "Pending Listing",
+      tag: "Visual",
+      category: "telescope",
+      condition: "good",
+      priceUsd: 420,
+      city: "Reno, NV",
+      shipping: true,
+      status: "pending"
+    });
+    // The seller changes the listing after the admin's review queue loaded it.
+    await updateMarketplaceListing(created.id, { description: "now with different content" });
+
+    const response = await PATCH(
+      new Request(`http://localhost/api/marketplace/${created.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Origin: "http://localhost:3000" },
+        body: JSON.stringify({ status: "approved", revision: created.revision })
+      }),
+      { params: Promise.resolve({ id: created.id }) }
+    );
+
+    expect(response.status).toBe(409);
   });
 
   it("rejects a listing owner changing moderation status (admin-only)", async () => {
@@ -224,7 +286,7 @@ describe("marketplace id route", () => {
           "Content-Type": "application/json",
           Origin: "http://localhost:3000"
         },
-        body: JSON.stringify({ status: "hidden" })
+        body: JSON.stringify({ status: "hidden", revision: created.revision })
       }),
       { params: Promise.resolve({ id: created.id }) }
     );
@@ -260,7 +322,7 @@ describe("marketplace id route", () => {
           "Content-Type": "application/json",
           Origin: "http://localhost:3000"
         },
-        body: JSON.stringify({ priceUsd: 399, status: "approved" })
+        body: JSON.stringify({ priceUsd: 399, status: "approved", revision: created.revision })
       }),
       { params: Promise.resolve({ id: created.id }) }
     );
@@ -268,6 +330,66 @@ describe("marketplace id route", () => {
     const body = (await response.json()) as { listing?: { priceUsd?: number } };
     expect(response.status).toBe(200);
     expect(body.listing?.priceUsd).toBe(399);
+  });
+
+  it("rejects a seller edit that does not say which revision it is based on", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "constellation-mkp-patch-"));
+    const { PATCH, createMarketplaceListing, getMarketplaceListingById } = await loadPatchRoute({
+      dataDir: dir,
+      sessionUser: { id: "user-1" }
+    });
+    const created = await createMarketplaceListing({
+      title: "Owner Listing",
+      tag: "Visual",
+      category: "telescope",
+      condition: "good",
+      priceUsd: 420,
+      city: "Reno, NV",
+      shipping: true,
+      sellerId: "user-1"
+    });
+
+    const response = await PATCH(
+      new Request(`http://localhost/api/marketplace/${created.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Origin: "http://localhost:3000" },
+        body: JSON.stringify({ priceUsd: 1 })
+      }),
+      { params: Promise.resolve({ id: created.id }) }
+    );
+
+    expect(response.status).toBe(400);
+    expect((await getMarketplaceListingById(created.id))?.priceUsd).toBe(420);
+  });
+
+  it("refuses a seller edit made from a stale form (409)", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "constellation-mkp-patch-"));
+    const { PATCH, createMarketplaceListing, updateMarketplaceListing, getMarketplaceListingById } =
+      await loadPatchRoute({ dataDir: dir, sessionUser: { id: "user-1" } });
+    const created = await createMarketplaceListing({
+      title: "Owner Listing",
+      tag: "Visual",
+      category: "telescope",
+      condition: "good",
+      priceUsd: 500,
+      city: "Reno, NV",
+      shipping: true,
+      sellerId: "user-1"
+    });
+    // Another tab changes the price after this form loaded.
+    await updateMarketplaceListing(created.id, { priceUsd: 625 });
+
+    const response = await PATCH(
+      new Request(`http://localhost/api/marketplace/${created.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Origin: "http://localhost:3000" },
+        body: JSON.stringify({ priceUsd: 500, description: "New", revision: created.revision })
+      }),
+      { params: Promise.resolve({ id: created.id }) }
+    );
+
+    expect(response.status).toBe(409);
+    expect((await getMarketplaceListingById(created.id))?.priceUsd).toBe(625);
   });
 
   it("returns 404 for unknown listing id", async () => {
@@ -281,7 +403,7 @@ describe("marketplace id route", () => {
           "Content-Type": "application/json",
           Origin: "http://localhost:3000"
         },
-        body: JSON.stringify({ priceUsd: 350 })
+        body: JSON.stringify({ priceUsd: 350, revision: 1 })
       }),
       { params: Promise.resolve({ id: "does-not-exist" }) }
     );
@@ -316,7 +438,7 @@ describe("marketplace id route", () => {
           "x-forwarded-for": "203.0.113.20",
           Origin: "http://localhost:3000"
         },
-        body: JSON.stringify({ priceUsd: 430 })
+        body: JSON.stringify({ priceUsd: 430, revision: created.revision })
       });
 
     const first = await PATCH(buildRequest(), { params: Promise.resolve({ id: created.id }) });
@@ -358,7 +480,7 @@ describe("marketplace id route", () => {
       });
 
       const response = await DELETE(
-        new Request(`http://localhost/api/marketplace/${created.id}`, {
+        new Request(`http://localhost/api/marketplace/${created.id}?revision=${created.revision}`, {
           method: "DELETE",
           headers: { Origin: "http://localhost:3000" }
         }),
@@ -387,7 +509,7 @@ describe("marketplace id route", () => {
       });
 
       const response = await DELETE(
-        new Request(`http://localhost/api/marketplace/${created.id}`, {
+        new Request(`http://localhost/api/marketplace/${created.id}?revision=${created.revision}`, {
           method: "DELETE",
           headers: { Origin: "http://localhost:3000" }
         }),
@@ -416,7 +538,7 @@ describe("marketplace id route", () => {
       });
 
       const response = await DELETE(
-        new Request(`http://localhost/api/marketplace/${created.id}`, {
+        new Request(`http://localhost/api/marketplace/${created.id}?revision=${created.revision}`, {
           method: "DELETE",
           headers: { Origin: "http://localhost:3000" }
         }),
@@ -427,12 +549,48 @@ describe("marketplace id route", () => {
       expect(await getMarketplaceListingById(created.id)).toBeNull();
     });
 
+    it("refuses a delete confirmed against an older version (409)", async () => {
+      const dir = await mkdtemp(path.join(tmpdir(), "constellation-mkp-delete-"));
+      const { DELETE, createMarketplaceListing, updateMarketplaceListing, getMarketplaceListingById } =
+        await loadPatchRoute({ dataDir: dir, sessionUser: { id: "user-1" } });
+      const created = await createMarketplaceListing({
+        title: "Owner Listing",
+        tag: "Visual",
+        category: "telescope",
+        condition: "good",
+        priceUsd: 420,
+        city: "Reno, NV",
+        shipping: true,
+        sellerId: "user-1"
+      });
+      await updateMarketplaceListing(created.id, { priceUsd: 450 });
+
+      const stale = await DELETE(
+        new Request(`http://localhost/api/marketplace/${created.id}?revision=${created.revision}`, {
+          method: "DELETE",
+          headers: { Origin: "http://localhost:3000" }
+        }),
+        { params: Promise.resolve({ id: created.id }) }
+      );
+      const missing = await DELETE(
+        new Request(`http://localhost/api/marketplace/${created.id}`, {
+          method: "DELETE",
+          headers: { Origin: "http://localhost:3000" }
+        }),
+        { params: Promise.resolve({ id: created.id }) }
+      );
+
+      expect(stale.status).toBe(409);
+      expect(missing.status).toBe(400);
+      expect(await getMarketplaceListingById(created.id)).not.toBeNull();
+    });
+
     it("returns 404 deleting an unknown listing id", async () => {
       const dir = await mkdtemp(path.join(tmpdir(), "constellation-mkp-delete-"));
       const { DELETE } = await loadPatchRoute({ dataDir: dir, sessionUser: { id: "user-1" } });
 
       const response = await DELETE(
-        new Request("http://localhost/api/marketplace/does-not-exist", {
+        new Request("http://localhost/api/marketplace/does-not-exist?revision=1", {
           method: "DELETE",
           headers: { Origin: "http://localhost:3000" }
         }),

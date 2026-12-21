@@ -67,7 +67,7 @@ describe('marketplace audit fixes', () => {
     })
 
     const response = await PATCH(
-      request('PATCH', { [field]: value, status: 'approved' }),
+      request('PATCH', { [field]: value, status: 'approved', revision: created.revision }),
       params(created.id)
     )
     const body = await response.json()
@@ -85,7 +85,7 @@ describe('marketplace audit fixes', () => {
     })
 
     const response = await PATCH(
-      request('PATCH', { priceUsd: 500, title: LISTING.title, description: '' }),
+      request('PATCH', { priceUsd: 500, title: LISTING.title, description: '', revision: created.revision }),
       params(created.id)
     )
 
@@ -102,7 +102,7 @@ describe('marketplace audit fixes', () => {
     const value = 'x'.repeat(length)
 
     const posted = await POST(request('POST', { ...LISTING, [field]: value }))
-    const patched = await PATCH(request('PATCH', { [field]: value }), params(created.id))
+    const patched = await PATCH(request('PATCH', { [field]: value, revision: created.revision }), params(created.id))
 
     expect(posted.status).toBe(400)
     expect(patched.status).toBe(400)

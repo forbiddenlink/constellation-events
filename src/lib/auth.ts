@@ -1,8 +1,8 @@
 import { betterAuth } from "better-auth";
-import { createAuthPool } from "@/lib/auth-pool";
+import { getDbPool } from "@/lib/db";
 
 export const auth = betterAuth({
-  database: createAuthPool(),
+  database: getDbPool(),
   emailAndPassword: {
     enabled: true,
     minPasswordLength: 8,

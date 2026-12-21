@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 import ListingCard from "@/components/ListingCard";
 import LoadingSpinner from "@/components/LoadingSpinner";
+import MarketplaceManage from "@/components/MarketplaceManage";
 import { signIn, signOut, signUp, useSession } from "@/lib/auth-client";
 import type {
   MarketplaceCategory,
@@ -25,6 +26,7 @@ type MarketplaceResponse = {
     writeProtected?: boolean;
     tokenHeader?: string;
   };
+  viewer?: { isAdmin?: boolean };
   generatedAt: string;
 };
 
@@ -184,7 +186,6 @@ export default function MarketplaceBrowser() {
   const [uploadPercent, setUploadPercent] = useState(0);
   const [uploadMessage, setUploadMessage] = useState("");
   const [imageInputKey, setImageInputKey] = useState(0);
-  const [editStatus, setEditStatus] = useState<"idle" | "saving" | "error" | "success">("idle");
   const session = useSession();
   const isSignedIn = Boolean(session.data?.user);
   const [authMode, setAuthMode] = useState<"signIn" | "signUp">("signIn");
@@ -194,12 +195,8 @@ export default function MarketplaceBrowser() {
   const [authStatus, setAuthStatus] = useState<"idle" | "pending" | "error">("idle");
   const [authError, setAuthError] = useState("");
   const [sellerForm, setSellerForm] = useState({ ...SELLER_FORM_DEFAULTS });
-  const [editForm, setEditForm] = useState({
-    id: "",
-    priceUsd: 0,
-    condition: "good" as MarketplaceCondition,
-    status: "approved" as MarketplaceListing["status"]
-  });
+  // Bumped after a create or a manage-panel write so "Your listings" reloads.
+  const [manageKey, setManageKey] = useState(0);
 
   const [showSellerForm, setShowSellerForm] = useState(false);
   const [selectedListing, setSelectedListing] = useState<MarketplaceListing | null>(null);
@@ -278,18 +275,6 @@ export default function MarketplaceBrowser() {
       controller.abort();
     };
   }, [queryString, refreshTick]);
-
-  useEffect(() => {
-    if (!data?.listings?.length) return;
-    const selected = data.listings.find((listing) => listing.id === editForm.id) ?? data.listings[0];
-    setEditForm((prev) => ({
-      ...prev,
-      id: selected.id,
-      priceUsd: selected.priceUsd,
-      condition: selected.condition,
-      status: selected.status
-    }));
-  }, [data, editForm.id]);
 
   async function handleSellerImageUpload(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -397,6 +382,8 @@ export default function MarketplaceBrowser() {
           setData(prev => prev ? { ...prev, listings: [{ ...newListing.listing, isOwner: true }, ...prev.listings], count: prev.count + 1 } : null);
       }
 
+      setManageKey((key) => key + 1);
+
       if (newListing.listing?.status === "pending") {
         setCreateStatus("review");
         return;
@@ -406,34 +393,6 @@ export default function MarketplaceBrowser() {
     } catch {
       setCreateError(CREATE_ERROR_FALLBACK);
       setCreateStatus("error");
-    }
-  }
-
-  async function submitEdit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!editForm.id) return;
-    setEditStatus("saving");
-
-    try {
-      const response = await fetch(`/api/marketplace/${encodeURIComponent(editForm.id)}`, {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          priceUsd: editForm.priceUsd,
-          condition: editForm.condition,
-          status: editForm.status
-        })
-      });
-      if (!response.ok) {
-        throw new Error(`Update listing failed: ${response.status}`);
-      }
-      setEditStatus("success");
-      setRefreshTick((tick) => tick + 1);
-      setTimeout(() => setEditStatus("idle"), 1600);
-    } catch {
-      setEditStatus("error");
     }
   }
 
@@ -914,6 +873,19 @@ export default function MarketplaceBrowser() {
               </div>
             )}
           </div>
+          )}
+
+          {isSignedIn && (
+            <MarketplaceManage
+              // A new account gets a fresh panel, never the last seller's lists.
+              key={session.data?.user?.id}
+              isAdmin={Boolean(data?.viewer?.isAdmin)}
+              refreshKey={manageKey}
+              onChanged={() => {
+                setManageKey((key) => key + 1);
+                setRefreshTick((tick) => tick + 1);
+              }}
+            />
           )}
         </div>
 

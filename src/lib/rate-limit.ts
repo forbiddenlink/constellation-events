@@ -70,6 +70,55 @@ export function checkRateLimit(key: string, options: { limit: number; windowMs: 
   };
 }
 
+/**
+ * Rate limit shared by every server instance: one atomic upsert per call in
+ * Postgres when DATABASE_URL is set. An in-memory limit is per instance, so on
+ * serverless it caps nothing. Falls back to the in-memory limiter (never to no
+ * limit) when there is no database or the query fails.
+ */
+export async function checkSharedRateLimit(
+  key: string,
+  options: { limit: number; windowMs: number }
+): Promise<RateLimitResult> {
+  if (!process.env.DATABASE_URL) return checkRateLimit(key, options);
+  const limit = Number.isFinite(options.limit) ? options.limit : RATE_LIMITS.write.limit;
+  const windowMs = Number.isFinite(options.windowMs) ? options.windowMs : RATE_LIMITS.write.windowMs;
+  try {
+    const { getDbPool } = await import("@/lib/db");
+    const pool = getDbPool();
+    const result = await pool.query<{ count: number; reset_at_ms: string; retry_after_s: string }>(
+      `INSERT INTO rate_limit_bucket (key, window_start, count) VALUES ($1, now(), 1)
+       ON CONFLICT (key) DO UPDATE SET
+         count = CASE WHEN rate_limit_bucket.window_start <= now() - make_interval(secs => $2)
+                      THEN 1 ELSE rate_limit_bucket.count + 1 END,
+         window_start = CASE WHEN rate_limit_bucket.window_start <= now() - make_interval(secs => $2)
+                             THEN now() ELSE rate_limit_bucket.window_start END
+       RETURNING count,
+         (extract(epoch from window_start) * 1000 + $2 * 1000)::bigint AS reset_at_ms,
+         greatest(1, ceil(extract(epoch from (window_start + make_interval(secs => $2) - now())))) AS retry_after_s`,
+      [key, windowMs / 1000]
+    );
+    // Drop buckets idle for a day so client IPs are not kept indefinitely.
+    if (Math.random() < 0.01) {
+      pool
+        .query("DELETE FROM rate_limit_bucket WHERE window_start < now() - interval '1 day'")
+        .catch(() => undefined);
+    }
+    const row = result.rows[0];
+    const count = Number(row.count);
+    return {
+      allowed: count <= limit,
+      limit,
+      remaining: Math.max(0, limit - count),
+      resetAt: Number(row.reset_at_ms),
+      retryAfterSeconds: Number(row.retry_after_s)
+    };
+  } catch (error) {
+    console.warn("[rate-limit] shared store unavailable, using in-memory limit:", (error as Error).message);
+    return checkRateLimit(key, options);
+  }
+}
+
 export function getClientIp(request: Request) {
   // Prefer Vercel's trusted x-real-ip header (set by platform, not spoofable)
   const realIp = request.headers.get("x-real-ip");
