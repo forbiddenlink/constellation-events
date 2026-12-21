@@ -54,4 +54,12 @@ describe('ResetPasswordForm', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(/expired or was already used/i)
     expect(screen.getByRole('button', { name: /send reset link/i })).toBeInTheDocument()
   })
+
+  it('removes the reset token from the address bar', async () => {
+    window.history.pushState({}, '', '/reset-password?token=tok123')
+    const ResetPasswordForm = await loadForm()
+    render(<ResetPasswordForm token="tok123" />)
+
+    expect(window.location.search).not.toContain('tok123')
+  })
 })

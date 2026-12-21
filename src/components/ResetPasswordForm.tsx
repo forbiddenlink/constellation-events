@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { authClient } from "@/lib/auth-client";
 
@@ -17,6 +17,13 @@ export default function ResetPasswordForm({ token, error }: { token?: string; er
     error ? "That reset link has expired or was already used. Request a new one." : "",
   );
   const setting = Boolean(token);
+
+  // Drop the one-time token from the address bar, history and later referrers.
+  useEffect(() => {
+    if (token && window.location.search) {
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+  }, [token]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
