@@ -18,7 +18,7 @@ const TOOLKIT = [
   },
   {
     title: "Event Calendar",
-    description: "Upcoming meteor showers, moon phases, and planetary conjunctions, each with a visibility score for your location and an Add to calendar button. Constellation does not send alerts or notifications."
+    description: "Upcoming meteor showers, moon phases, and planetary conjunctions, each with a visibility score and an Add to calendar button. Scores reflect moonlight and event strength, not your location. Constellation does not send alerts or notifications."
   },
   {
     title: "Dark-Sky Finder",
@@ -85,7 +85,7 @@ export default function AboutPage() {
               <h3>Event Forecasting</h3>
               <p>
                 Meteor showers, planetary conjunctions, and lunar events, all with
-                visibility scores tailored to your location.
+                visibility scores that reflect moonlight and event strength, not your location.
               </p>
             </li>
             <li>

@@ -19,6 +19,8 @@ export type DarkSkyLocation = {
   description: string;
   amenities: string[];
   bestWindow: string;
+  bestWindowStart?: string; // ISO instant, for formatting in the browser
+  bestWindowEnd?: string;
   accessibility: "easy" | "moderate" | "difficult";
   type: "park" | "reserve" | "wilderness" | "private" | "other";
 };
@@ -138,7 +140,9 @@ export function findNearbyDarkSkyLocations(
         ...loc,
         distance,
         distanceDisplay: formatDistance(distance),
-        bestWindow: `${window.start.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })} - ${window.end.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`
+        bestWindow: `${window.start.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })} - ${window.end.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`,
+        bestWindowStart: window.start.toISOString(),
+        bestWindowEnd: window.end.toISOString()
       };
     })
     .filter(loc => loc.distance <= maxDistance)

@@ -15,6 +15,7 @@ vi.mock("@/lib/cache", () => ({ getCache: vi.fn(() => null), setCache: vi.fn() }
 import { fetchObserverTable } from "@/lib/horizons";
 import { fetchSkyQuality } from "@/lib/weather";
 import { calculateMoonPhase } from "@/lib/astronomy";
+import { getISSPasses } from "@/lib/iss";
 import { GET } from "./route";
 
 const request = () => new Request("http://localhost/api/planner/tonight?lat=36.11&lng=-115.17");
@@ -89,4 +90,32 @@ describe("GET /api/planner/tonight", () => {
     expect((await response.json()).error).toBe("Failed to generate tonight plan");
     expect(console.error).toHaveBeenCalled();
   });
+  it("takes the Horizons planet peak from the dark window, not daylight", async () => {
+    // Noon in Las Vegas: the higher sample is in daylight.
+    const point = (timeISO: string, elevation: number) => ({ timeLabel: timeISO, timeISO, azimuth: 180, elevation });
+    vi.mocked(fetchObserverTable).mockResolvedValue([
+      point("2026-12-21T21:00:00.000Z", 80),
+      point("2026-12-22T06:00:00.000Z", 50),
+    ]);
+
+    const body = await (await GET(request())).json();
+
+    expect(body.visiblePlanets[0]).toMatchObject({ bestAltitude: 50, bestTime: "2026-12-22T06:00:00.000Z" });
+    const windowHours = vi.mocked(fetchObserverTable).mock.calls[0][2]!;
+    expect(windowHours).toBeGreaterThan(10);
+  });
+
+  it("returns ISS times as ISO instants, with no server-formatted clock time", async () => {
+    vi.mocked(getISSPasses).mockResolvedValueOnce([
+      { risetime: new Date("2026-12-22T02:00:00Z"), duration: 300, maxAltitude: 60, brightness: "visible", riseAzimuth: 270, setAzimuth: 90 },
+    ]);
+
+    const body = await (await GET(request())).json();
+
+    expect(body.issPasses[0].risetime).toBe("2026-12-22T02:00:00.000Z");
+    expect(body.issPasses[0]).not.toHaveProperty("formatted");
+    const iss = body.recommendations.find((r: { title: string }) => r.title === "ISS pass tonight");
+    expect(iss).toMatchObject({ timing: "5 min pass", startsAt: "2026-12-22T02:00:00.000Z" });
+  });
+
 });

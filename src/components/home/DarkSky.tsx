@@ -90,7 +90,7 @@ export default function DarkSky() {
           {failed
             ? "Sky condition data unavailable right now."
             : stats
-              ? `Your sky: ${bortle !== null ? `Bortle ${bortle} (estimate)` : "Bortle n/a"}. Clouds ${clouds !== null ? `${clouds}%` : "n/a"}. Moon ${moon !== null ? `${Math.round(moon)}% lit` : "n/a"}.`
+              ? `Your sky: ${bortle !== null ? `Bortle ${bortle} (estimate)` : "Not rated here"}. Clouds ${clouds !== null ? `${clouds}%` : "n/a"}. Moon ${moon !== null ? `${Math.round(moon)}% lit` : "n/a"}.`
               : "Reading your sky..."}
         </p>
         <p style={{ margin: "12px 0 0" }}>

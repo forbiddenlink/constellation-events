@@ -32,4 +32,10 @@ describe("EventsFeedWithFilters", () => {
     expect(await screen.findByText("No upcoming events found")).toBeInTheDocument();
     expect(mockFetch).toHaveBeenCalledTimes(2);
   });
+  it("offers no Conjunctions tab, since no event has that type", () => {
+    mockFetch.mockReturnValueOnce(json(empty));
+    render(<EventsFeedWithFilters />);
+    expect(screen.queryByRole("button", { name: "Conjunctions" })).not.toBeInTheDocument();
+  });
+
 });

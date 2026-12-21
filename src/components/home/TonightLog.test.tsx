@@ -45,4 +45,13 @@ describe("TonightLog", () => {
     expect(await screen.findByText(/Rises later/)).toBeInTheDocument();
     expect(screen.queryByText(/best Rising later|Source:/)).not.toBeInTheDocument();
   });
+  it("says Loading, not Live feed, under the sample rows", async () => {
+    mockFetch.mockReturnValueOnce(new Promise(() => {}));
+    render(<TonightLog />);
+    expect(screen.getByText("Loading")).toBeInTheDocument();
+    expect(screen.queryByText("Live feed")).not.toBeInTheDocument();
+    // Let the request reach the mock before the hooks run.
+    await vi.waitFor(() => expect(mockFetch).toHaveBeenCalled());
+  });
+
 });

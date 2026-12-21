@@ -182,7 +182,7 @@ export default function TonightLog() {
                     Updated <LocalTime iso={data.generatedAt} format={formatTimestamp} />
                   </>
                 ) : (
-                  !unavailable && "Live feed"
+                  !unavailable && (sample ? "Loading" : "Live feed")
                 )}
               </span>
             </div>

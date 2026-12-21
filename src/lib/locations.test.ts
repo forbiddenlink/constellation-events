@@ -23,3 +23,11 @@ describe("findNearestDarkSkyLocation", () => {
     expect(site.distanceDisplay).toMatch(/^\d+ mi$/);
   });
 });
+
+describe("findNearestDarkSkyLocation viewing window", () => {
+  it("includes ISO instants for the browser to format", () => {
+    const site = findNearestDarkSkyLocation(LONDON);
+    expect(site.bestWindowStart).toBe(new Date(site.bestWindowStart!).toISOString());
+    expect(site.bestWindowEnd).toBe(new Date(site.bestWindowEnd!).toISOString());
+  });
+});

@@ -13,7 +13,7 @@ import { getDefaultTargets, fetchObserverTable } from "@/lib/horizons";
 import { fetchSkyQuality } from "@/lib/weather";
 import { estimateDarkSkyScore } from "@/lib/locations";
 import { getCache, setCache } from "@/lib/cache";
-import { getISSPasses, formatPassTime, type ISSPass } from "@/lib/iss";
+import { getISSPasses } from "@/lib/iss";
 import * as Astronomy from "astronomy-engine";
 import { getObservingTimes, peakDuring } from "../../sky/observing";
 
@@ -72,13 +72,13 @@ type PlannerPayload = {
     duration: number;
     maxAltitude: number;
     brightness: string;
-    formatted: string;
   }[];
   recommendations: {
     priority: string;
     title: string;
     description: string;
     timing: string;
+    startsAt?: string;
   }[];
   overallQuality: {
     score: number;
@@ -146,7 +146,7 @@ export async function GET(request: Request) {
     ]);
 
     // Generate recommendations
-    const recommendations = [];
+    const recommendations: PlannerPayload["recommendations"] = [];
     
     // Moon observation recommendation
     if (moonPhase.illumination > 20) {
@@ -193,7 +193,8 @@ export async function GET(request: Request) {
         priority: "high",
         title: "ISS pass tonight",
         description: `Visible for ${Math.round(nextPass.duration / 60)} minutes, reaching ${Math.round(nextPass.maxAltitude)}° altitude.`,
-        timing: formatPassTime(nextPass)
+        timing: `${Math.round(nextPass.duration / 60)} min pass`,
+        startsAt: nextPass.risetime.toISOString()
       });
     }
 
@@ -269,8 +270,7 @@ export async function GET(request: Request) {
         risetime: pass.risetime.toISOString(),
         duration: pass.duration,
         maxAltitude: pass.maxAltitude,
-        brightness: pass.brightness,
-        formatted: formatPassTime(pass)
+        brightness: pass.brightness
       })),
       recommendations,
       overallQuality,
@@ -316,13 +316,24 @@ function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
 
 async function fetchVisiblePlanets(coords: Coordinates): Promise<VisiblePlanet[]> {
   const targets = getDefaultTargets().filter((target) => target.type === "Planet");
+  const times = getObservingTimes(coords.lat, coords.lng);
+  // Horizons labels are truncated to the minute, so allow one minute before "now".
+  const windowStart = times[0].getTime() - 60 * 1000;
+  const windowEnd = times[times.length - 1].getTime();
+  // The table starts now; reach far enough to cover the whole window.
+  const windowHours = Math.max(1, Math.ceil((windowEnd - Date.now()) / (60 * 60 * 1000)));
   const planetData = await Promise.all(
     targets.map(async (target) => {
       try {
-        const points = await withTimeout(
-          fetchObserverTable(target, coords, 8),
+        const table = await withTimeout(
+          fetchObserverTable(target, coords, windowHours),
           HORIZONS_TIMEOUT_MS
         );
+        // Only samples inside the dark observing window count towards the peak.
+        const points = table.filter((point) => {
+          const time = Date.parse(point.timeISO ?? "");
+          return time >= windowStart && time <= windowEnd;
+        });
         if (points.length === 0) return computeVisiblePlanet(target, coords);
 
         const best = points.reduce(
@@ -332,7 +343,7 @@ async function fetchVisiblePlanets(coords: Coordinates): Promise<VisiblePlanet[]
 
         // ISO UTC instant, not JPL's raw "2026-Sep-27 16:57" UT label — the
         // client formats it in the viewer's own local timezone.
-        return toVisiblePlanet(target, best.elevation, best.timeISO ?? best.timeLabel);
+        return toVisiblePlanet(target, best.elevation, best.timeISO!);
       } catch (error) {
         console.error(`planner/tonight: Horizons failed for ${target.name}`, error);
         return computeVisiblePlanet(target, coords);

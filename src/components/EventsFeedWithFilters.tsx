@@ -18,7 +18,6 @@ const FILTER_OPTIONS = [
   { label: "Planets", value: "planet" },
   { label: "Lunar", value: "lunar" },
   { label: "Deep sky", value: "deep-sky" },
-  { label: "Conjunctions", value: "conjunction" },
 ];
 
 function matchesFilter(event: AstronomyEvent, filter: string): boolean {
@@ -33,8 +32,6 @@ function matchesFilter(event: AstronomyEvent, filter: string): boolean {
       return type.includes("moon") || type.includes("lunar") || type.includes("eclipse");
     case "deep-sky":
       return type.includes("deep") || type.includes("nebula") || type.includes("galaxy") || type.includes("cluster");
-    case "conjunction":
-      return type.includes("conjunction") || type.includes("alignment") || type.includes("appulse");
     default:
       return true;
   }
