@@ -35,7 +35,13 @@ export default function PrivacyPage() {
             <li>
               <h3>Accounts</h3>
               <p>
-                If you create an account, we store your name, email address and a hashed password. Sign-in records can also include your IP address and browser details.
+                If you create an account, we store your name, email address and a hashed password. Sign-in records can also include your IP address and browser details. We email you to confirm your address and when you ask to reset your password.
+              </p>
+            </li>
+            <li>
+              <h3>Contact messages</h3>
+              <p>
+                When you use the contact form, we email your name, address, subject and message to our inbox so we can reply. We do not store them on the site.
               </p>
             </li>
             <li>
@@ -75,6 +81,18 @@ export default function PrivacyPage() {
         <section className="about-section">
           <h2>Third-party services</h2>
           <ul className="about-list">
+            <li>
+              <h3>Neon</h3>
+              <p>
+                Hosts the database that holds accounts, sessions and marketplace listings.
+              </p>
+            </li>
+            <li>
+              <h3>Resend</h3>
+              <p>
+                Delivers contact form messages and account emails, so it receives the addresses and text of those emails.
+              </p>
+            </li>
             <li>
               <h3>Vercel</h3>
               <p>
