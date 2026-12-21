@@ -44,7 +44,7 @@ export default function PlannerPage() {
             <li>Align your telescope before moving to fainter objects</li>
           </ul>
         </section>
-        <section aria-labelledby="sample-h">
+        <section aria-labelledby="sample-h" className="[.plan-root:has(.plan-verdict)_&]:hidden">
           <h2 id="sample-h" className="plan-h2">
             Example itinerary <span className="stamp plan-stamp">Sample</span>
           </h2>

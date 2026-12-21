@@ -14,6 +14,8 @@ import { fetchSkyQuality } from "@/lib/weather";
 import { estimateDarkSkyScore } from "@/lib/locations";
 import { getCache, setCache } from "@/lib/cache";
 import { getISSPasses, formatPassTime, type ISSPass } from "@/lib/iss";
+import * as Astronomy from "astronomy-engine";
+import { getObservingTimes, peakDuring } from "../../sky/observing";
 
 const PLANNER_TTL_MS = 10 * 60 * 1000;
 const HORIZONS_TIMEOUT_MS = 7000;
@@ -196,6 +198,7 @@ export async function GET(request: Request) {
     }
 
     if (skyQuality) {
+      const goodSeeing = skyQuality.seeing === "good" || skyQuality.seeing === "excellent";
       if (skyQuality.cloudCover > 55) {
         recommendations.push({
           priority: "medium",
@@ -203,7 +206,7 @@ export async function GET(request: Request) {
           description: `${skyQuality.cloudCover}% cloud cover. Prioritize brighter targets and lunar features.`,
           timing: "Check for short clear windows"
         });
-      } else {
+      } else if (goodSeeing && moonPhase.illumination < 50) {
         recommendations.push({
           priority: "high",
           title: "Weather supports deep-sky viewing",
@@ -277,9 +280,10 @@ export async function GET(request: Request) {
     setCache(cacheKey, payload, PLANNER_TTL_MS);
     return NextResponse.json(payload);
   } catch (error) {
+    console.error("planner/tonight failed", error);
     return NextResponse.json(
       {
-        error: error instanceof Error ? error.message : "Failed to generate tonight plan",
+        error: "Failed to generate tonight plan",
         location: coords
       },
       { status: 500 }
@@ -319,30 +323,50 @@ async function fetchVisiblePlanets(coords: Coordinates): Promise<VisiblePlanet[]
           fetchObserverTable(target, coords, 8),
           HORIZONS_TIMEOUT_MS
         );
-        if (points.length === 0) return null;
+        if (points.length === 0) return computeVisiblePlanet(target, coords);
 
         const best = points.reduce(
           (max, point) => (point.elevation > max.elevation ? point : max),
           points[0]
         );
 
-        if (best.elevation <= 15) return null;
-        return {
-          name: target.name,
-          type: target.type,
-          bestAltitude: Math.round(best.elevation),
-          // ISO UTC instant, not JPL's raw "2026-Sep-27 16:57" UT label — the
-          // client formats it in the viewer's own local timezone.
-          bestTime: best.timeISO ?? best.timeLabel,
-          visible: true
-        };
-      } catch {
-        return null;
+        // ISO UTC instant, not JPL's raw "2026-Sep-27 16:57" UT label — the
+        // client formats it in the viewer's own local timezone.
+        return toVisiblePlanet(target, best.elevation, best.timeISO ?? best.timeLabel);
+      } catch (error) {
+        console.error(`planner/tonight: Horizons failed for ${target.name}`, error);
+        return computeVisiblePlanet(target, coords);
       }
     })
   );
 
   return planetData.filter((planet): planet is VisiblePlanet => Boolean(planet));
+}
+
+/** celestial-engine fallback for a planet Horizons could not supply. */
+function computeVisiblePlanet(
+  target: ReturnType<typeof getDefaultTargets>[number],
+  coords: Coordinates
+): VisiblePlanet | null {
+  const times = getObservingTimes(coords.lat, coords.lng);
+  const body = Astronomy.Body[target.name as keyof typeof Astronomy.Body];
+  const peak = peakDuring(body, coords.lat, coords.lng, times);
+  return toVisiblePlanet(target, peak.altitude, peak.time.toISOString());
+}
+
+function toVisiblePlanet(
+  target: ReturnType<typeof getDefaultTargets>[number],
+  altitude: number,
+  bestTime: string
+): VisiblePlanet | null {
+  if (altitude <= 15) return null;
+  return {
+    name: target.name,
+    type: target.type,
+    bestAltitude: Math.round(altitude),
+    bestTime,
+    visible: true
+  };
 }
 
 /**

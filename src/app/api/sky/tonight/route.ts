@@ -3,20 +3,34 @@ import { tonightHighlights, type TonightObject } from "@/lib/mock";
 import { parseCoordinates } from "@/lib/geo";
 import { fetchObserverTable, getDefaultTargets, type HorizonsPoint } from "@/lib/horizons";
 import { checkRateLimit, getClientIp, RATE_LIMITS } from "@/lib/rate-limit";
-import { getVisiblePlanets, getMoonInfo } from "@/lib/celestial-engine";
+import * as Astronomy from "astronomy-engine";
+import { PLANETS, getMoonInfo } from "@/lib/celestial-engine";
+import { getObservingTimes, peakDuring } from "../observing";
 
 const fallbackLocation = { lat: 36.1147, lng: -115.1728 };
 
 type TableMap = Map<string, HorizonsPoint[]>;
 
-function buildHighlightsFromHorizons(targets: ReturnType<typeof getDefaultTargets>, tables: TableMap) {
+function buildHighlightsFromHorizons(
+  targets: ReturnType<typeof getDefaultTargets>,
+  tables: TableMap,
+  times: Date[]
+) {
   const highlights: TonightObject[] = [];
+  // Horizons steps hourly from the request minute, so allow a minute of slack.
+  const from = times[0].getTime() - 60_000;
+  const to = times[times.length - 1].getTime();
 
   targets.forEach((target) => {
-    const points = tables.get(target.id) ?? [];
+    const points = (tables.get(target.id) ?? []).filter((point) => {
+      if (!point.timeISO) return true;
+      const time = Date.parse(point.timeISO);
+      return time >= from && time <= to;
+    });
     if (!points.length) return;
 
     const best = points.reduce((max, point) => (point.elevation > max.elevation ? point : max), points[0]);
+    if (best.elevation <= 0) return;
     highlights.push({
       id: target.id,
       name: target.name,
@@ -35,23 +49,24 @@ function buildHighlightsFromHorizons(targets: ReturnType<typeof getDefaultTarget
 
 /**
  * Build highlights from celestial-engine when Horizons is unavailable.
- * Uses client-side ephemeris calculations for accurate fallback data.
+ * Positions are evaluated over the coming night, not at the request time.
  */
 function buildHighlightsFromCelestialEngine(
   lat: number,
   lon: number,
-  date: Date = new Date()
+  times: Date[]
 ): TonightObject[] {
   const highlights: TonightObject[] = [];
 
   // Get moon info
-  const moonInfo = getMoonInfo(lat, lon, date);
-  if (moonInfo.altitude > 0 || moonInfo.illumination > 20) {
+  const moonInfo = getMoonInfo(lat, lon, times[0]);
+  const moonPeak = peakDuring(Astronomy.Body.Moon, lat, lon, times);
+  if (moonPeak.altitude > 0) {
     highlights.push({
       id: "moon",
       name: moonInfo.name,
       type: "Moon Phase",
-      bestTime: moonInfo.altitude > 0 ? "Now visible" : "Rising later",
+      bestTime: moonPeak.time.toISOString(),
       magnitude: `${Math.round(moonInfo.illumination)}%`,
       metricLabel: "Illum",
       highlight:
@@ -64,17 +79,17 @@ function buildHighlightsFromCelestialEngine(
   }
 
   // Get visible planets
-  const visiblePlanets = getVisiblePlanets(lat, lon, date);
-  visiblePlanets.forEach((planet) => {
-    if (planet.altitude > 15) {
+  PLANETS.forEach((planet) => {
+    const peak = peakDuring(planet.body, lat, lon, times);
+    if (peak.altitude > 15) {
       highlights.push({
         id: planet.name.toLowerCase(),
         name: `${planet.name} ${planet.symbol}`,
         type: "Planet",
-        bestTime: `Alt: ${Math.round(planet.altitude)}°`,
-        magnitude: `${Math.round(planet.altitude)}°`,
+        bestTime: peak.time.toISOString(),
+        magnitude: `${Math.round(peak.altitude)}°`,
         metricLabel: "Alt",
-        highlight: `Currently ${Math.round(planet.altitude)}° above horizon`,
+        highlight: `Peak elevation ${Math.round(peak.altitude)}°`,
       });
     }
   });
@@ -96,17 +111,19 @@ export async function GET(request: Request) {
 
   const { searchParams } = new URL(request.url);
   const coords = parseCoordinates(searchParams.get("lat"), searchParams.get("lng")) ?? fallbackLocation;
+  const times = getObservingTimes(coords.lat, coords.lng);
 
   try {
     const targets = getDefaultTargets();
     const tables = await Promise.all(
-      targets.map(async (target) => [target.id, await fetchObserverTable(target, coords)] as const)
+      targets.map(async (target) => [target.id, await fetchObserverTable(target, coords, 24)] as const)
     );
 
     const tableMap: TableMap = new Map(tables);
-    const highlights = buildHighlightsFromHorizons(targets, tableMap);
+    const highlights = buildHighlightsFromHorizons(targets, tableMap, times);
 
-    if (highlights.length > 0) {
+    // An empty list with data means nothing is up, which is a real answer.
+    if (tables.some(([, points]) => points.length > 0)) {
       return NextResponse.json({
         highlights,
         source: "JPL Horizons",
@@ -117,7 +134,8 @@ export async function GET(request: Request) {
     // Horizons returned no data - use celestial-engine
     const celestialHighlights = buildHighlightsFromCelestialEngine(
       coords.lat,
-      coords.lng
+      coords.lng,
+      times
     );
 
     return NextResponse.json({
@@ -127,10 +145,12 @@ export async function GET(request: Request) {
       generatedAt: new Date().toISOString(),
     });
   } catch (error) {
+    console.error("sky/tonight: Horizons unavailable", error);
     // Use celestial-engine for real calculations when Horizons is unavailable
     const celestialHighlights = buildHighlightsFromCelestialEngine(
       coords.lat,
-      coords.lng
+      coords.lng,
+      times
     );
 
     return NextResponse.json({
@@ -138,7 +158,7 @@ export async function GET(request: Request) {
         celestialHighlights.length > 0 ? celestialHighlights : tonightHighlights,
       source: celestialHighlights.length > 0 ? "astronomy-engine" : "mock",
       generatedAt: new Date().toISOString(),
-      error: error instanceof Error ? error.message : "Horizons unavailable",
+      error: "Horizons unavailable",
     });
   }
 }

@@ -73,6 +73,12 @@ function loadSavedLocation() {
   }
 }
 
+/** Report a failed request without discarding a location we already have. */
+function emitFailure(error: string) {
+  const hasLocation = sharedState.lat !== null && sharedState.lng !== null;
+  emit({ ...sharedState, status: hasLocation ? "ready" : "error", error });
+}
+
 /**
  * Request browser geolocation permission.
  * Call this from a user-initiated action (button click) to avoid
@@ -82,15 +88,16 @@ export function requestGeolocation() {
   if (requestStarted || sharedState.status === "loading") return;
 
   if (typeof navigator === "undefined" || !navigator.geolocation) {
-    emit({ status: "error", lat: null, lng: null, error: "Geolocation unavailable" });
+    emitFailure("Geolocation unavailable");
     return;
   }
 
   requestStarted = true;
-  emit({ ...sharedState, status: "loading" });
+  emit({ ...sharedState, status: "loading", error: null });
 
   navigator.geolocation.getCurrentPosition(
     (position) => {
+      requestStarted = false;
       emit({
         status: "ready",
         lat: position.coords.latitude,
@@ -99,12 +106,8 @@ export function requestGeolocation() {
       });
     },
     (error) => {
-      emit({
-        status: "error",
-        lat: null,
-        lng: null,
-        error: error.message
-      });
+      requestStarted = false;
+      emitFailure(error.message || "Location request failed");
     },
     { enableHighAccuracy: false, timeout: 8000 }
   );
