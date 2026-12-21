@@ -65,4 +65,15 @@ describe("getMarketplaceImageCspHost with a pasted multi-line env value", () => 
       getMarketplaceImageCspHost("https://pub-xxxx.r2.dev\nMARKETPLACE_IMAGE_PREFIX=marketplace")
     ).toBe(" https://pub-xxxx.r2.dev");
   });
+
+  it.each([
+    ["zero-width space", "\u200b"],
+    ["zero-width joiner", "\u200d"],
+    ["soft hyphen", "\u00ad"],
+    ["byte order mark", "\ufeff"],
+  ])("splits on an invisible %s, which \\s misses and the URL parser deletes", (_name, sep) => {
+    expect(
+      getMarketplaceImageCspHost(`https://pub-xxxx.r2.dev${sep}MARKETPLACE_IMAGE_PREFIX=marketplace`)
+    ).toBe(" https://pub-xxxx.r2.dev");
+  });
 });
