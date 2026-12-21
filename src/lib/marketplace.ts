@@ -32,6 +32,8 @@ export type MarketplaceListing = {
    * "legacy" and editable only by an admin (see marketplace-authz.ts).
    */
   sellerId?: string | null;
+  /** Set on API responses in place of sellerId, never stored. */
+  isOwner?: boolean;
 };
 
 export type MarketplaceFilters = {
@@ -59,6 +61,8 @@ export const MARKETPLACE_CONDITIONS: Array<{ value: MarketplaceCondition; label:
   { value: "good", label: "Good" },
   { value: "fair", label: "Fair" }
 ];
+
+export const MARKETPLACE_MAX_LENGTHS = { title: 120, tag: 60, city: 80 } as const;
 
 export const DEFAULT_MARKETPLACE_LISTINGS: MarketplaceListing[] = [
   {

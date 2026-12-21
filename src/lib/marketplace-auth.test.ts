@@ -105,14 +105,14 @@ describe("origin validation", () => {
     expect(result.origin).toBe("https://example.com");
   });
 
-  it("allows subdomain of allowed origin", () => {
+  it("rejects an unlisted subdomain of an allowed origin", () => {
     const request = new Request("http://localhost/api/marketplace", {
       method: "POST",
       headers: { origin: "https://api.example.com" }
     });
 
     const result = validateOrigin(request);
-    expect(result.valid).toBe(true);
+    expect(result.valid).toBe(false);
   });
 
   it("rejects origins that only end with allowed hostname as string", () => {

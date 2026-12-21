@@ -235,7 +235,7 @@ describe("MarketplaceBrowser", () => {
     render(<MarketplaceBrowser />);
 
     await waitFor(() => {
-      const buttons = screen.getAllByText("Inquire about listing");
+      const buttons = screen.getAllByText("Email the site about this listing");
       expect(buttons.length).toBeGreaterThanOrEqual(1);
     }, { timeout: TIMEOUT });
   });

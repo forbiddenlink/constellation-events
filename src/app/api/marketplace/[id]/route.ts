@@ -4,7 +4,11 @@ import type {
   MarketplaceCondition,
   MarketplaceModerationStatus
 } from "@/lib/marketplace";
-import { MARKETPLACE_CATEGORIES, MARKETPLACE_CONDITIONS } from "@/lib/marketplace";
+import {
+  MARKETPLACE_CATEGORIES,
+  MARKETPLACE_CONDITIONS,
+  MARKETPLACE_MAX_LENGTHS
+} from "@/lib/marketplace";
 import { validateOrigin } from "@/lib/marketplace-auth";
 import {
   canModifyListing,
@@ -161,6 +165,11 @@ export async function PATCH(request: Request, context: RouteContext) {
     }
   }
 
+  for (const field of ["title", "tag", "city"] as const) {
+    const max = MARKETPLACE_MAX_LENGTHS[field];
+    if ((patch[field]?.length ?? 0) > max) errors.push(`${field} is too long (max ${max})`);
+  }
+
   if (Object.keys(patch).length === 0) {
     errors.push("no valid fields to update");
   }
@@ -192,6 +201,14 @@ export async function PATCH(request: Request, context: RouteContext) {
       { error: "You do not have permission to edit this listing" },
       { status: 403 }
     );
+  }
+
+  // Reviewed content changed by a non-admin goes back to review.
+  const contentChanged = (
+    ["title", "tag", "category", "city", "description", "imageUrl"] as const
+  ).some((field) => patch[field] !== undefined && patch[field] !== (existing[field] ?? ""));
+  if (!isAdmin && existing.status === "approved" && contentChanged) {
+    patch.status = "pending";
   }
 
   const updated = await updateMarketplaceListing(id, patch);

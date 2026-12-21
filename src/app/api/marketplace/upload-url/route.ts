@@ -82,7 +82,7 @@ export async function POST(request: Request) {
   if (!ALLOWED_IMAGE_TYPES.has(contentType)) {
     validationErrors.push("contentType must be one of: image/jpeg, image/png, image/webp, image/avif");
   }
-  if (!Number.isFinite(size) || size <= 0) validationErrors.push("size must be a positive number");
+  if (!Number.isInteger(size) || size <= 0) validationErrors.push("size must be a positive integer");
   if (Number.isFinite(size) && size > config.maxBytes) {
     validationErrors.push(`file size exceeds maxBytes (${config.maxBytes})`);
   }
@@ -107,6 +107,8 @@ export async function POST(request: Request) {
       region: "auto",
       endpoint: config.endpoint,
       forcePathStyle: true,
+      // The default adds a checksum of the (empty) presign-time body to the URL.
+      requestChecksumCalculation: "WHEN_REQUIRED",
       credentials: {
         accessKeyId: config.accessKeyId,
         secretAccessKey: config.secretAccessKey
@@ -116,10 +118,13 @@ export async function POST(request: Request) {
       Bucket: config.bucket,
       Key: key,
       ContentType: contentType,
+      ContentLength: size,
       CacheControl: "public, max-age=31536000, immutable"
     });
     const uploadUrl = await getSignedUrl(client, command, {
-      expiresIn: SIGNED_UPLOAD_TTL_SECONDS
+      expiresIn: SIGNED_UPLOAD_TTL_SECONDS,
+      // Content-Type is left unsigned unless listed; Content-Length is signed by default.
+      signableHeaders: new Set(["content-type"])
     });
 
     return NextResponse.json({

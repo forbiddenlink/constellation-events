@@ -32,7 +32,9 @@ function cleanupExpiredBuckets() {
 export function checkRateLimit(key: string, options: { limit: number; windowMs: number }): RateLimitResult {
   // Clean up expired entries periodically
   cleanupExpiredBuckets();
-  const { limit, windowMs } = options;
+  // A non-numeric env value parses to NaN, which would switch the limit off.
+  const limit = Number.isFinite(options.limit) ? options.limit : RATE_LIMITS.write.limit;
+  const windowMs = Number.isFinite(options.windowMs) ? options.windowMs : RATE_LIMITS.write.windowMs;
   const now = Date.now();
   const existing = RATE_LIMIT_BUCKETS.get(key);
 

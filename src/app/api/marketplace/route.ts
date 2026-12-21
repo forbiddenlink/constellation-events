@@ -6,6 +6,7 @@ import type {
 import {
   MARKETPLACE_CATEGORIES,
   MARKETPLACE_CONDITIONS,
+  MARKETPLACE_MAX_LENGTHS,
   getMarketplaceListings,
   parseMarketplaceFilters,
 } from "@/lib/marketplace";
@@ -44,7 +45,13 @@ export async function GET(request: Request) {
         : "public",
   } as const;
   const source = await listMarketplaceListings();
-  const listings = getMarketplaceListings(filters, source);
+  // sellerId is an internal auth user id, so only say whether it is the viewer.
+  const listings = getMarketplaceListings(filters, source).map(
+    ({ sellerId, ...listing }) => ({
+      ...listing,
+      isOwner: Boolean(sessionUser && sellerId === sessionUser.id),
+    }),
+  );
 
   return NextResponse.json({
     listings,
@@ -125,6 +132,10 @@ export async function POST(request: Request) {
   if (!isCategory(category)) errors.push("invalid category");
   if (!isCondition(condition)) errors.push("invalid condition");
   if (!city) errors.push("city is required");
+  for (const [field, value] of Object.entries({ title, tag, city })) {
+    const max = MARKETPLACE_MAX_LENGTHS[field as keyof typeof MARKETPLACE_MAX_LENGTHS];
+    if (value.length > max) errors.push(`${field} is too long (max ${max})`);
+  }
   if (!Number.isFinite(priceUsd) || priceUsd <= 0)
     errors.push("priceUsd must be a positive number");
   if (description && description.length > 320)

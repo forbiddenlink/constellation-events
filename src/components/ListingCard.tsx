@@ -26,7 +26,11 @@ function formatPrice(value: number) {
 export default function ListingCard({ listing }: { readonly listing: ListingModel }) {
   const price = isMarketplaceListing(listing) ? formatPrice(listing.priceUsd) : listing.price;
   const imageUrl = isMarketplaceListing(listing) ? listing.imageUrl : null;
-  const moderationStatus = isMarketplaceListing(listing) ? listing.status : null;
+  // Buyers (isOwner false) only see a status when the listing is not approved.
+  const moderationStatus =
+    isMarketplaceListing(listing) && (listing.isOwner !== false || listing.status !== "approved")
+      ? listing.status
+      : null;
   const isSample = isMarketplaceListing(listing) && isSeedListing(listing);
 
   let statusTone = "text-success border-success/40";
