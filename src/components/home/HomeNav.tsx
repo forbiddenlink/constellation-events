@@ -1,6 +1,8 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import NightModeToggle from "@/components/NightModeToggle";
 
 const LINKS: Array<{ href: string; label: string }> = [
@@ -13,6 +15,13 @@ const LINKS: Array<{ href: string; label: string }> = [
 
 /** Ruled nav strip for the home page: wordmark, links and the red-torch toggle. Plan tonight lives in the hero. */
 export default function HomeNav() {
+  const pathname = usePathname();
+  const menuRef = useRef<HTMLDetailsElement>(null);
+
+  useEffect(() => {
+    if (menuRef.current) menuRef.current.open = false;
+  }, [pathname]);
+
   return (
     <header className="log-nav">
       <div className="wrap log-nav-inner">
@@ -32,17 +41,19 @@ export default function HomeNav() {
           <ul className="nav-links">
             {LINKS.map((l) => (
               <li key={l.href + l.label}>
-                <Link href={l.href}>{l.label}</Link>
+                <Link href={l.href} aria-current={pathname === l.href ? "page" : undefined}>
+                  {l.label}
+                </Link>
               </li>
             ))}
           </ul>
         </nav>
 
-        <details className="nav-more">
+        <details className="nav-more" ref={menuRef}>
           <summary>Menu</summary>
           <div className="nav-more-panel">
             {LINKS.map((l) => (
-              <Link key={l.href + l.label} href={l.href}>
+              <Link key={l.href + l.label} href={l.href} aria-current={pathname === l.href ? "page" : undefined}>
                 {l.label}
               </Link>
             ))}

@@ -32,7 +32,7 @@
   --cream: #efe6cf;
   --pencil: #2b3652;
   --hair: rgba(239, 230, 207, 0.4);
-  --rule: rgba(11, 20, 38, 0.4);
+  --rule: rgba(11, 20, 38, 0.18);
   --sheet-dark: #070a12;
   --torch: #ff4040;
 
@@ -59,7 +59,7 @@
   --cream: #ff4040;
   --pencil: #ff4040;
   --hair: rgba(255, 64, 64, 0.4);
-  --rule: rgba(255, 64, 64, 0.35);
+  --rule: rgba(255, 64, 64, 0.18);
   --sheet-dark: #050000;
 }
 
@@ -201,7 +201,9 @@ html:has(.home-root) body {
   border-bottom: 1px solid transparent;
 }
 .home-root .nav-links a:hover,
-.home-root .nav-more-panel a:hover {
+.home-root .nav-links a[aria-current="page"],
+.home-root .nav-more-panel a:hover,
+.home-root .nav-more-panel a[aria-current="page"] {
   border-bottom-color: var(--cream);
 }
 .home-root .nav-more {
@@ -744,6 +746,8 @@ html:has(.home-root) body {
   grid-template-columns: 1fr auto;
   align-content: start;
   padding-top: 0;
+  /* keeps the status line clear of the sample stamp */
+  padding-right: 132px;
 }
 .home-root .sheet-head .mono,
 .home-root .sheet-foot .mono,
@@ -785,6 +789,12 @@ html:has(.home-root) body {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* phone rows are 112px: let the plain-language time label wrap, not clip */
+@media (max-width: 520px) {
+  .home-root .entry-line {
+    white-space: normal;
+  }
+}
 .home-root .entry-metric {
   text-align: right;
 }
@@ -812,6 +822,18 @@ html:has(.home-root) body {
 }
 .home-root .entry.entry-end > div {
   grid-column: 2 / -1;
+}
+.home-root .entry-retry {
+  font: inherit;
+  font-size: 15px;
+  line-height: 24px;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 .home-root .sheet-foot {
   height: var(--foot-h);

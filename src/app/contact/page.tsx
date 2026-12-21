@@ -3,7 +3,7 @@ import SectionHeading from "@/components/SectionHeading";
 import ContactForm from "@/components/ContactForm";
 
 export const metadata: Metadata = {
-  title: "Contact the Constellation Team",
+  title: "Contact",
   description: "Get in touch with the Constellation team. Questions about dark sky locations, celestial events, or the marketplace? We're here to help.",
   openGraph: {
     title: "Contact the Constellation Team | Constellation",

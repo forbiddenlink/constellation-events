@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import EventCard from "@/components/EventCard";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import type { AstronomyEvent } from "@/lib/events";
-import useGeolocation, { requestGeolocation } from "@/hooks/useGeolocation";
+import useGeolocation from "@/hooks/useGeolocation";
 
 type EventsResponse = {
   events: AstronomyEvent[];
@@ -42,7 +42,8 @@ function matchesFilter(event: AstronomyEvent, filter: string): boolean {
 
 export default function EventsFeedWithFilters() {
   const [data, setData] = useState<EventsResponse | null>(null);
-  const [status, setStatus] = useState<"idle" | "loading" | "error" | "blocked">("idle");
+  const [status, setStatus] = useState<"loading" | "ready" | "error" | "blocked">("loading");
+  const [attempt, setAttempt] = useState(0);
   const [activeFilter, setActiveFilter] = useState("all");
   const geo = useGeolocation();
 
@@ -66,10 +67,10 @@ export default function EventsFeedWithFilters() {
       .then((payload: EventsResponse | null) => {
         if (!payload) return;
         setData(payload);
-        setStatus("idle");
+        setStatus("ready");
       })
       .catch(() => setStatus("error"));
-  }, [geo.status, geo.lat, geo.lng]);
+  }, [geo.status, geo.lat, geo.lng, attempt]);
 
   const allEvents = data?.events ?? [];
   const filtered = allEvents.filter((e) => matchesFilter(e, activeFilter));
@@ -97,24 +98,13 @@ export default function EventsFeedWithFilters() {
               ))}
             </div>
           </div>
-          <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
-            <p className="text-sm text-starlight/70">
-              {geo.status === "ready" ? "Visibility scores calibrated to your location." : "Set your location to recalibrate visibility scores and recommended times."}
-            </p>
-            {geo.status !== "ready" && (
-              <button
-                onClick={requestGeolocation}
-                disabled={geo.status === "loading"}
-                className="mt-2 flex items-center gap-1.5 text-xs text-aurora hover:text-aurora/80 transition disabled:opacity-50"
-              >
-                <svg className="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-                </svg>
-                {geo.status === "loading" ? "Locating..." : "Set location"}
-              </button>
-            )}
-          </div>
+          {status !== "error" && status !== "blocked" && (
+            <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
+              <p className="text-sm text-starlight/70">
+                Scores reflect moonlight and event strength, not your location.
+              </p>
+            </div>
+          )}
         </div>
       </div>
 
@@ -124,7 +114,9 @@ export default function EventsFeedWithFilters() {
       {status === "error" && (
         <div className="glass rounded-3xl p-8 text-center">
           <div className="text-ember">Events unavailable right now</div>
-          <p className="mt-2 text-sm text-starlight/70">Please try again later</p>
+          <button type="button" onClick={() => setAttempt((n) => n + 1)} className="button-ghost mt-4">
+            Retry
+          </button>
         </div>
       )}
 
@@ -134,10 +126,13 @@ export default function EventsFeedWithFilters() {
           <p className="mt-2 text-sm text-starlight/70">
             The events service refused this request (HTTP 403), which is what its bot protection returns for traffic it blocks. Nothing is listed because the request was refused, not because no events are upcoming.
           </p>
+          <button type="button" onClick={() => setAttempt((n) => n + 1)} className="button-ghost mt-4">
+            Retry
+          </button>
         </div>
       )}
 
-      {status === "idle" && filtered.length === 0 && (
+      {status === "ready" && filtered.length === 0 && (
         <div className="glass rounded-3xl p-8 text-center">
           <div className="text-starlight/70">
             {activeFilter === "all"
@@ -155,12 +150,11 @@ export default function EventsFeedWithFilters() {
         </div>
       )}
 
-      {status === "idle" && filtered.length > 0 && (
+      {status === "ready" && filtered.length > 0 && (
         <>
           <div className="mb-4 flex items-center justify-between text-xs text-starlight/50">
             <span>
               Showing {filtered.length} {activeFilter !== "all" ? "filtered " : ""}event{filtered.length !== 1 ? "s" : ""}
-              {data?.location && " for your location"}
             </span>
             {data?.generatedAt && (
               <span>Updated {new Date(data.generatedAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}</span>
