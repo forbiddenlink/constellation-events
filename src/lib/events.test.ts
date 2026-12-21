@@ -60,13 +60,20 @@ describe("generateUpcomingEvents", () => {
     expect(venus!.type).toBe("planet");
   });
 
-  it("labels the Mars-Jupiter conjunction as type conjunction, not planet", () => {
-    // The events feed's "Conjunctions" filter tab matches on `type`, not
-    // title text, so a conjunction mislabeled as "planet" is invisible there.
+  it("does not list the false March 2026 Mars-Jupiter conjunction", () => {
     const events = generateUpcomingEvents(undefined, new Date("2026-03-01"), 30);
-    const conjunction = events.find((e) => e.title.includes("Conjunction"));
-    expect(conjunction).toBeDefined();
-    expect(conjunction!.type).toBe("conjunction");
+    expect(events.find((e) => e.title.includes("Conjunction"))).toBeUndefined();
+  });
+
+  it("derives each moon event's visibility label from its score", () => {
+    const moons = generateUpcomingEvents(undefined, new Date("2026-01-01"), 365)
+      .filter((e) => e.type === "moon");
+    for (const moon of moons) {
+      const s = moon.visibilityScore;
+      const band = s >= 80 ? "excellent" : s >= 60 ? "good" : s >= 40 ? "fair" : "poor";
+      expect(moon.visibility).toBe(band);
+    }
+    expect(moons.find((e) => e.title === "Full Moon")!.visibility).toBe("poor");
   });
 
   it("returns empty for a date range with no events", () => {

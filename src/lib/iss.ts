@@ -2,7 +2,7 @@
  * ISS (International Space Station) Pass Predictions
  *
  * Uses satellite.js for accurate TLE-based orbit propagation
- * Falls back to open-notify.org and N2YO APIs
+ * Pass predictions fall back to the N2YO API when TLE data is unavailable
  */
 
 import * as satellite from "satellite.js";
@@ -29,15 +29,13 @@ export type ISSPosition = {
 };
 
 export type ISSOrbitData = {
-  position: ISSPosition;
+  position: ISSPosition | null;
   groundTrack: Array<{ lat: number; lng: number; time: Date }>;
   nextPasses: ISSPass[];
   tle: { line1: string; line2: string } | null;
   source: "satellite.js" | "api" | "estimated";
 };
 
-const OPEN_NOTIFY_PASSES_URL = "http://api.open-notify.org/iss-pass.json";
-const OPEN_NOTIFY_POSITION_URL = "http://api.open-notify.org/iss-now.json";
 const N2YO_BASE_URL = "https://api.n2yo.com/rest/v1/satellite";
 const ISS_NORAD_ID = 25544;
 const CELESTRAK_TLE_URL = "https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=TLE";
@@ -282,24 +280,13 @@ export async function getISSOrbitData(
     }
   }
 
-  // Fallback to API-based data
-  const [position, passes] = await Promise.all([
-    getISSPosition(),
-    getISSPasses(coords, { count: passCount })
-  ]);
-
+  // Without TLE data there is no position; passes may still come from N2YO
   return {
-    position: position ?? {
-      latitude: 0,
-      longitude: 0,
-      altitude: 420,
-      velocity: 27600,
-      timestamp: new Date()
-    },
+    position: null,
     groundTrack: [],
-    nextPasses: passes,
+    nextPasses: await getISSPasses(coords, { count: passCount }),
     tle: null,
-    source: position ? "api" : "estimated"
+    source: "estimated"
   };
 }
 
@@ -318,96 +305,13 @@ export async function getISSPasses(
     try {
       return await fetchN2YOPasses(coords, n2yoKey, count, minAltitude);
     } catch (error) {
-      console.warn("[iss] N2YO API failed, falling back to open-notify:", {
+      console.warn("[iss] N2YO API failed:", {
         error: error instanceof Error ? error.message : String(error)
       });
     }
   }
 
-  // Try open-notify API (simpler but less detailed)
-  try {
-    return await fetchOpenNotifyPasses(coords, count);
-  } catch (error) {
-    console.warn("[iss] All ISS pass APIs failed:", {
-      error: error instanceof Error ? error.message : String(error)
-    });
-    return [];
-  }
-}
-
-/**
- * Get current ISS position
- */
-export async function getISSPosition(): Promise<ISSPosition | null> {
-  try {
-    const response = await fetch(OPEN_NOTIFY_POSITION_URL, {
-      signal: AbortSignal.timeout(5000),
-      next: { revalidate: 10 } // Cache for 10 seconds
-    });
-
-    if (!response.ok) return null;
-
-    const data = (await response.json()) as {
-      message: string;
-      iss_position?: { latitude: string; longitude: string };
-      timestamp?: number;
-    };
-
-    if (data.message !== "success" || !data.iss_position) return null;
-
-    return {
-      latitude: parseFloat(data.iss_position.latitude),
-      longitude: parseFloat(data.iss_position.longitude),
-      altitude: 420, // Average ISS altitude
-      velocity: 27600, // Average ISS velocity km/h
-      timestamp: new Date((data.timestamp ?? Date.now() / 1000) * 1000)
-    };
-  } catch (error) {
-    console.warn("[iss] Failed to fetch ISS position:", {
-      error: error instanceof Error ? error.message : String(error)
-    });
-    return null;
-  }
-}
-
-async function fetchOpenNotifyPasses(
-  coords: Coordinates,
-  count: number
-): Promise<ISSPass[]> {
-  const url = new URL(OPEN_NOTIFY_PASSES_URL);
-  url.searchParams.set("lat", String(coords.lat));
-  url.searchParams.set("lon", String(coords.lng));
-  url.searchParams.set("n", String(count));
-
-  const response = await fetch(url.toString(), {
-    signal: AbortSignal.timeout(5000),
-    next: { revalidate: 300 } // Cache for 5 minutes
-  });
-
-  if (!response.ok) {
-    throw new Error(`Open Notify API error: ${response.status}`);
-  }
-
-  const data = (await response.json()) as {
-    message: string;
-    response?: Array<{
-      risetime: number;
-      duration: number;
-    }>;
-  };
-
-  if (data.message !== "success" || !data.response) {
-    throw new Error("Invalid Open Notify response");
-  }
-
-  return data.response.map((pass) => ({
-    risetime: new Date(pass.risetime * 1000),
-    duration: pass.duration,
-    riseAzimuth: 0, // Not provided by open-notify
-    maxAltitude: 45, // Estimated average
-    setAzimuth: 0, // Not provided by open-notify
-    brightness: "possibly-visible" as const
-  }));
+  return [];
 }
 
 async function fetchN2YOPasses(

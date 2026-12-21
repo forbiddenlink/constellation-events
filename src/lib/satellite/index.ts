@@ -60,10 +60,9 @@ export {
   getISSPasses,
   getNextISSPass,
   getISSOrbitData,
-  getISSCrew,
   formatISSPass,
   isISSVisible,
   ISS_STATS,
 } from "./iss";
 
-export type { ISSOrbitData, ISSCrewMember } from "./iss";
+export type { ISSOrbitData } from "./iss";

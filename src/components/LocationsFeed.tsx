@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import LocationCard from "@/components/LocationCard";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import type { DarkSkyLocation } from "@/lib/locations";
@@ -9,7 +10,8 @@ import useGeolocation from "@/hooks/useGeolocation";
 type LocationsResponse = {
   locations: DarkSkyLocation[];
   location: { lat: number; lng: number } | null;
-  userDarkSkyScore?: number;
+  nearest?: DarkSkyLocation | null;
+  userDarkSkyScore?: number | null;
   conditions?: {
     moonIllumination?: number;
     weatherQuality?: number | null;
@@ -66,7 +68,9 @@ export default function LocationsFeed() {
       {data ? (
         <div className="glass rounded-2xl p-4 text-xs text-starlight/70">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span>Local score {data.userDarkSkyScore ?? "n/a"}</span>
+            <span>
+              {data.userDarkSkyScore === null ? "Local score: Not rated here" : `Local score ${data.userDarkSkyScore ?? "n/a"}`}
+            </span>
             <span>Moon {data.conditions?.moonIllumination?.toFixed(0) ?? "n/a"}%</span>
             <span>Clouds {data.conditions?.cloudCover ?? "n/a"}%</span>
             <span>Source {data.conditions?.weatherSource ?? "n/a"}</span>
@@ -78,9 +82,21 @@ export default function LocationsFeed() {
           <LocationCard key={location.id} location={location} />
         ))}
       </div>
+      {data?.nearest && data.locations.length === 0 ? (
+        <div className="field-rows">
+          <LocationCard location={data.nearest} />
+        </div>
+      ) : null}
       {data && data.locations.length === 0 ? (
         <div className="glass rounded-2xl p-4 text-sm text-starlight/60">
-          No dark-sky sites found near your location.
+          <p>
+            {data.nearest
+              ? `No listed dark-sky sites are close to you. The nearest one we list is ${data.nearest.distanceDisplay} away.`
+              : "No dark-sky sites found near your location."}
+          </p>
+          <Link href="/planner" className="mt-2 inline-block py-1 underline">
+            Change location
+          </Link>
         </div>
       ) : null}
     </div>

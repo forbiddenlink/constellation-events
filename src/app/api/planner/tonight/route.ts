@@ -13,7 +13,9 @@ import { getDefaultTargets, fetchObserverTable } from "@/lib/horizons";
 import { fetchSkyQuality } from "@/lib/weather";
 import { estimateDarkSkyScore } from "@/lib/locations";
 import { getCache, setCache } from "@/lib/cache";
-import { getISSPasses, formatPassTime, type ISSPass } from "@/lib/iss";
+import { getISSPasses } from "@/lib/iss";
+import * as Astronomy from "astronomy-engine";
+import { getObservingTimes, peakDuring } from "../../sky/observing";
 
 const PLANNER_TTL_MS = 10 * 60 * 1000;
 const HORIZONS_TIMEOUT_MS = 7000;
@@ -47,8 +49,8 @@ type PlannerPayload = {
     end: Date;
     quality: number;
     duration: number;
-  };
-  localDarkSkyScore: number;
+  } | null;
+  localDarkSkyScore: number | null;
   weather: {
     cloudCover: number;
     seeing: string;
@@ -70,13 +72,14 @@ type PlannerPayload = {
     duration: number;
     maxAltitude: number;
     brightness: string;
-    formatted: string;
   }[];
   recommendations: {
     priority: string;
     title: string;
     description: string;
     timing: string;
+    startsAt?: string;
+    category?: "deep-sky";
   }[];
   overallQuality: {
     score: number;
@@ -122,8 +125,9 @@ export async function GET(request: Request) {
     // Calculate moon phase and conditions
     const moonPhase = calculateMoonPhase();
     
-    // Calculate optimal observation window
-    const optimalWindow = calculateOptimalWindow(coords.lat, coords.lng);
+    // Calculate optimal observation window; none where the sky never gets dark
+    const hasDarkWindow = getObservingTimes(coords.lat, coords.lng).length > 0;
+    const optimalWindow = hasDarkWindow ? calculateOptimalWindow(coords.lat, coords.lng) : null;
     
     // Get sun/moon times
     const sunMoonTimes = calculateSunMoonTimes(coords.lat, coords.lng);
@@ -144,27 +148,31 @@ export async function GET(request: Request) {
     ]);
 
     // Generate recommendations
-    const recommendations = [];
+    const recommendations: PlannerPayload["recommendations"] = [];
     
+    const goodSeeing = skyQuality?.seeing === "good" || skyQuality?.seeing === "excellent";
+    const deepSkyOk = goodSeeing && moonPhase.illumination < 50;
+
     // Moon observation recommendation
-    if (moonPhase.illumination > 20) {
+    if (hasDarkWindow && moonPhase.illumination > 20) {
       recommendations.push({
         priority: "high",
         title: `Observe the ${moonPhase.name}`,
         description: `${Math.round(moonPhase.illumination)}% illuminated. Great for lunar features.`,
         timing: "After sunset"
       });
-    } else {
+    } else if (hasDarkWindow && deepSkyOk && (skyQuality?.cloudCover ?? 100) <= 55) {
       recommendations.push({
         priority: "high",
         title: "Dark sky advantage",
         description: "Low moonlight - perfect for deep-sky objects and galaxies.",
-        timing: "All night"
+        timing: "All night",
+        category: "deep-sky"
       });
     }
     
     // Meteor shower recommendation
-    if (activeShowers.length > 0) {
+    if (hasDarkWindow && activeShowers.length > 0) {
       const shower = activeShowers[0];
       recommendations.push({
         priority: "medium",
@@ -191,11 +199,12 @@ export async function GET(request: Request) {
         priority: "high",
         title: "ISS pass tonight",
         description: `Visible for ${Math.round(nextPass.duration / 60)} minutes, reaching ${Math.round(nextPass.maxAltitude)}° altitude.`,
-        timing: formatPassTime(nextPass)
+        timing: `${Math.round(nextPass.duration / 60)} min pass`,
+        startsAt: nextPass.risetime.toISOString()
       });
     }
 
-    if (skyQuality) {
+    if (hasDarkWindow && skyQuality) {
       if (skyQuality.cloudCover > 55) {
         recommendations.push({
           priority: "medium",
@@ -203,23 +212,26 @@ export async function GET(request: Request) {
           description: `${skyQuality.cloudCover}% cloud cover. Prioritize brighter targets and lunar features.`,
           timing: "Check for short clear windows"
         });
-      } else {
+      } else if (deepSkyOk) {
         recommendations.push({
           priority: "high",
           title: "Weather supports deep-sky viewing",
           description: `${skyQuality.cloudCover}% clouds and ${skyQuality.seeing} seeing conditions right now.`,
-          timing: "Use optimal window"
+          timing: "Use optimal window",
+          category: "deep-sky"
         });
       }
     }
 
     const localDarkSkyScore = estimateDarkSkyScore(coords);
-    const overallQuality = calculateOverallQuality({
-      moonIllumination: moonPhase.illumination,
-      windowQuality: optimalWindow.quality,
-      darkSkyScore: localDarkSkyScore,
-      weatherQuality: skyQuality?.quality
-    });
+    const overallQuality = optimalWindow
+      ? calculateOverallQuality({
+          moonIllumination: moonPhase.illumination,
+          windowQuality: optimalWindow.quality,
+          darkSkyScore: localDarkSkyScore,
+          weatherQuality: skyQuality?.quality
+        })
+      : { score: 0, rating: "No dark window", description: "The sky does not get dark tonight." };
 
     const payload: PlannerPayload = {
       location: coords,
@@ -237,7 +249,7 @@ export async function GET(request: Request) {
         astronomicalDusk: sunMoonTimes.astronomicalDusk,
         astronomicalDawn: sunMoonTimes.astronomicalDawn
       },
-      optimalWindow: {
+      optimalWindow: optimalWindow && {
         start: optimalWindow.start,
         end: optimalWindow.end,
         quality: optimalWindow.quality,
@@ -266,8 +278,7 @@ export async function GET(request: Request) {
         risetime: pass.risetime.toISOString(),
         duration: pass.duration,
         maxAltitude: pass.maxAltitude,
-        brightness: pass.brightness,
-        formatted: formatPassTime(pass)
+        brightness: pass.brightness
       })),
       recommendations,
       overallQuality,
@@ -277,9 +288,10 @@ export async function GET(request: Request) {
     setCache(cacheKey, payload, PLANNER_TTL_MS);
     return NextResponse.json(payload);
   } catch (error) {
+    console.error("planner/tonight failed", error);
     return NextResponse.json(
       {
-        error: error instanceof Error ? error.message : "Failed to generate tonight plan",
+        error: "Failed to generate tonight plan",
         location: coords
       },
       { status: 500 }
@@ -312,37 +324,69 @@ function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
 
 async function fetchVisiblePlanets(coords: Coordinates): Promise<VisiblePlanet[]> {
   const targets = getDefaultTargets().filter((target) => target.type === "Planet");
+  const times = getObservingTimes(coords.lat, coords.lng);
+  if (times.length === 0) return [];
+  // Horizons labels are truncated to the minute, so allow one minute before "now".
+  const windowStart = times[0].getTime() - 60 * 1000;
+  const windowEnd = times[times.length - 1].getTime();
+  // The table starts now; reach far enough to cover the whole window.
+  const windowHours = Math.max(1, Math.ceil((windowEnd - Date.now()) / (60 * 60 * 1000)));
   const planetData = await Promise.all(
     targets.map(async (target) => {
       try {
-        const points = await withTimeout(
-          fetchObserverTable(target, coords, 8),
+        const table = await withTimeout(
+          fetchObserverTable(target, coords, windowHours),
           HORIZONS_TIMEOUT_MS
         );
-        if (points.length === 0) return null;
+        // Only samples inside the dark observing window count towards the peak.
+        const points = table.filter((point) => {
+          const time = Date.parse(point.timeISO ?? "");
+          return time >= windowStart && time <= windowEnd;
+        });
+        if (points.length === 0) return computeVisiblePlanet(target, coords);
 
         const best = points.reduce(
           (max, point) => (point.elevation > max.elevation ? point : max),
           points[0]
         );
 
-        if (best.elevation <= 15) return null;
-        return {
-          name: target.name,
-          type: target.type,
-          bestAltitude: Math.round(best.elevation),
-          // ISO UTC instant, not JPL's raw "2026-Sep-27 16:57" UT label — the
-          // client formats it in the viewer's own local timezone.
-          bestTime: best.timeISO ?? best.timeLabel,
-          visible: true
-        };
-      } catch {
-        return null;
+        // ISO UTC instant, not JPL's raw "2026-Sep-27 16:57" UT label — the
+        // client formats it in the viewer's own local timezone.
+        return toVisiblePlanet(target, best.elevation, best.timeISO!);
+      } catch (error) {
+        console.error(`planner/tonight: Horizons failed for ${target.name}`, error);
+        return computeVisiblePlanet(target, coords);
       }
     })
   );
 
   return planetData.filter((planet): planet is VisiblePlanet => Boolean(planet));
+}
+
+/** celestial-engine fallback for a planet Horizons could not supply. */
+function computeVisiblePlanet(
+  target: ReturnType<typeof getDefaultTargets>[number],
+  coords: Coordinates
+): VisiblePlanet | null {
+  const times = getObservingTimes(coords.lat, coords.lng);
+  const body = Astronomy.Body[target.name as keyof typeof Astronomy.Body];
+  const peak = peakDuring(body, coords.lat, coords.lng, times);
+  return toVisiblePlanet(target, peak.altitude, peak.time.toISOString());
+}
+
+function toVisiblePlanet(
+  target: ReturnType<typeof getDefaultTargets>[number],
+  altitude: number,
+  bestTime: string
+): VisiblePlanet | null {
+  if (altitude <= 15) return null;
+  return {
+    name: target.name,
+    type: target.type,
+    bestAltitude: Math.round(altitude),
+    bestTime,
+    visible: true
+  };
 }
 
 /**
@@ -351,7 +395,7 @@ async function fetchVisiblePlanets(coords: Coordinates): Promise<VisiblePlanet[]
 function calculateOverallQuality(params: {
   moonIllumination: number;
   windowQuality: number;
-  darkSkyScore: number;
+  darkSkyScore: number | null;
   weatherQuality?: number;
 }): {
   score: number;
@@ -363,7 +407,7 @@ function calculateOverallQuality(params: {
     params.windowQuality * 0.35 +
       (100 - params.moonIllumination) * 0.25 +
       weather * 0.25 +
-      params.darkSkyScore * 0.15
+      (params.darkSkyScore ?? 65) * 0.15
   );
   
   let rating: string;

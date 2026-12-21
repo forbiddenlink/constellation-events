@@ -107,7 +107,7 @@ export default function EventsRail() {
                 <div className="flex items-center gap-2 text-xs uppercase tracking-[0.3em] text-starlight/50">
                   <span
                     aria-hidden="true"
-                    className="inline-block h-2 w-2 rounded-full animate-pulseSoft motion-reduce:animate-none"
+                    className="rail-dot inline-block h-2 w-2 rounded-full animate-pulseSoft motion-reduce:animate-none"
                     style={{ backgroundColor: color, boxShadow: `0 0 ${6 + glow * 10}px ${color}` }}
                   />
                   <LocalTime iso={event.date} format={formatEventDate} />
@@ -116,7 +116,7 @@ export default function EventsRail() {
                 <p className="mt-2 line-clamp-2 text-xs text-starlight/60">{event.summary}</p>
                 <div className="mt-3 flex items-center justify-between text-[10px] text-starlight/55">
                   <span>{event.window}</span>
-                  <span className="text-aurora/80">vis {Math.round(event.visibilityScore)}</span>
+                  <span className="text-aurora/80">Visibility {Math.round(event.visibilityScore)}/100</span>
                 </div>
               </div>
             );

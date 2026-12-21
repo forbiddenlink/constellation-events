@@ -1,3 +1,4 @@
+import LocalTime from "@/components/LocalTime";
 import type { LocationItem } from "@/lib/mock";
 import type { DarkSkyLocation } from "@/lib/locations";
 
@@ -8,6 +9,8 @@ type LocationCardProps = {
 function isDarkSkyLocation(location: LocationItem | DarkSkyLocation): location is DarkSkyLocation {
   return "distanceDisplay" in location;
 }
+
+const formatTime = (date: Date) => date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 
 export default function LocationCard({ location }: LocationCardProps) {
   const distance = isDarkSkyLocation(location) ? location.distanceDisplay : location.distance;
@@ -25,7 +28,15 @@ export default function LocationCard({ location }: LocationCardProps) {
         <p className="field-row-meta">
           <span>{distance} away</span>
           <span aria-hidden="true"> · </span>
-          Best viewing: {location.bestWindow}
+          Best viewing:{" "}
+          {isDarkSkyLocation(location) && location.bestWindowStart && location.bestWindowEnd ? (
+            <>
+              <LocalTime iso={location.bestWindowStart} format={formatTime} /> -{" "}
+              <LocalTime iso={location.bestWindowEnd} format={formatTime} />
+            </>
+          ) : (
+            location.bestWindow
+          )}
         </p>
         <p className="field-row-note">{description}</p>
       </div>

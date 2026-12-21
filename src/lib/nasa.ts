@@ -56,6 +56,7 @@ export async function getAPOD(date?: string): Promise<APODData> {
     const response = await fetch(
       `${NASA_API_BASE}/planetary/apod?${params.toString()}`,
       {
+        signal: AbortSignal.timeout(8000),
         next: { revalidate: 3600 } // Cache for 1 hour
       }
     );

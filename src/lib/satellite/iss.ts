@@ -20,21 +20,12 @@ import { calculatePasses, formatPass, getNextVisiblePass } from "./passes";
 // ISS NORAD catalog number
 export const ISS_NORAD_ID = 25544;
 
-// Fallback API endpoints
-const OPEN_NOTIFY_POSITION_URL = "http://api.open-notify.org/iss-now.json";
-
 export interface ISSOrbitData {
-  position: SatellitePosition;
+  position: SatellitePosition | null;
   groundTrack: GroundTrackPoint[];
   nextPasses: SatellitePass[];
   tle: TLEData | null;
   source: "satellite.js" | "api" | "estimated";
-  crew?: ISSCrewMember[];
-}
-
-export interface ISSCrewMember {
-  name: string;
-  craft: string;
 }
 
 /**
@@ -48,44 +39,8 @@ export async function getISSTLE(): Promise<TLEData | null> {
  * Get current ISS position
  */
 export async function getISSPosition(): Promise<SatellitePosition | null> {
-  // First try satellite.js with TLE
   const tle = await getISSTLE();
-  if (tle) {
-    const position = propagatePosition(tle);
-    if (position) {
-      return position;
-    }
-  }
-
-  // Fallback to API
-  try {
-    const response = await fetch(OPEN_NOTIFY_POSITION_URL, {
-      signal: AbortSignal.timeout(5000),
-    });
-
-    if (!response.ok) return null;
-
-    const data = (await response.json()) as {
-      message: string;
-      iss_position?: { latitude: string; longitude: string };
-      timestamp?: number;
-    };
-
-    if (data.message !== "success" || !data.iss_position) return null;
-
-    return {
-      latitude: parseFloat(data.iss_position.latitude),
-      longitude: parseFloat(data.iss_position.longitude),
-      altitude: 420, // Average ISS altitude
-      velocity: 27600, // Average ISS velocity km/h
-      timestamp: new Date((data.timestamp ?? Date.now() / 1000) * 1000),
-    };
-  } catch (error) {
-    console.warn("[satellite/iss] Failed to fetch ISS position:", {
-      error: error instanceof Error ? error.message : String(error),
-    });
-    return null;
-  }
+  return tle ? propagatePosition(tle) : null;
 }
 
 /**
@@ -157,47 +112,13 @@ export async function getISSOrbitData(
     }
   }
 
-  // Fallback to API
-  const position = await getISSPosition();
-
   return {
-    position: position ?? {
-      latitude: 0,
-      longitude: 0,
-      altitude: 420,
-      velocity: 27600,
-      timestamp: new Date(),
-    },
+    position: null,
     groundTrack: [],
     nextPasses: [],
     tle: null,
-    source: position ? "api" : "estimated",
+    source: "estimated",
   };
-}
-
-/**
- * Get ISS crew members (if available)
- */
-export async function getISSCrew(): Promise<ISSCrewMember[]> {
-  try {
-    const response = await fetch("http://api.open-notify.org/astros.json", {
-      signal: AbortSignal.timeout(5000),
-    });
-
-    if (!response.ok) return [];
-
-    const data = (await response.json()) as {
-      message: string;
-      people?: Array<{ name: string; craft: string }>;
-    };
-
-    if (data.message !== "success" || !data.people) return [];
-
-    // Filter to only ISS crew
-    return data.people.filter((person) => person.craft === "ISS");
-  } catch {
-    return [];
-  }
 }
 
 /**

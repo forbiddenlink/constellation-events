@@ -92,7 +92,8 @@ export function validateOrigin(request: Request): { valid: boolean; origin: stri
   const referer = request.headers.get("referer");
 
   // If no origin header, check referer as fallback
-  const sourceUrl = origin || (referer ? new URL(referer).origin : null);
+  // A Referer that does not parse is kept as-is so it fails the match below.
+  const sourceUrl = origin || (referer ? (toOrigin(referer) ?? referer) : null);
 
   if (!sourceUrl) {
     // No origin info - could be same-origin request or server-to-server
@@ -104,20 +105,23 @@ export function validateOrigin(request: Request): { valid: boolean; origin: stri
   // Get allowed origins from environment or use defaults
   const allowedOrigins = getAllowedOrigins();
 
-  // Check if origin matches any allowed origin
-  const isAllowed = allowedOrigins.some((allowed) => {
-    if (allowed === "*") return true;
-    try {
-      const allowedHost = new URL(allowed).hostname;
-      const sourceHost = new URL(sourceUrl).hostname;
-      // Exact match or subdomain match (e.g., api.example.com matches example.com)
-      return sourceHost === allowedHost || sourceHost.endsWith(`.${allowedHost}`);
-    } catch {
-      return false;
-    }
-  });
+  // Scheme, host and port must all match; subdomains have to be listed.
+  const source = toOrigin(sourceUrl);
+  const isAllowed = allowedOrigins.some(
+    (allowed) => allowed === "*" || (source !== null && toOrigin(allowed) === source)
+  );
 
   return { valid: isAllowed, origin: sourceUrl };
+}
+
+function toOrigin(value: string): string | null {
+  try {
+    const { origin } = new URL(value);
+    // Opaque origins serialize as "null" and must never match each other.
+    return origin === "null" ? null : origin;
+  } catch {
+    return null;
+  }
 }
 
 function getAllowedOrigins(): string[] {
@@ -128,8 +132,14 @@ function getAllowedOrigins(): string[] {
 
   // Default to same-origin only in production, allow localhost in development
   if (process.env.NODE_ENV === "production") {
-    const vercelUrl = process.env.VERCEL_URL;
-    return vercelUrl ? [`https://${vercelUrl}`] : [];
+    // VERCEL_URL is the per-deployment host, so the public domains are listed too.
+    const { VERCEL_URL, VERCEL_PROJECT_PRODUCTION_URL } = process.env;
+    return [
+      VERCEL_URL && `https://${VERCEL_URL}`,
+      VERCEL_PROJECT_PRODUCTION_URL && `https://${VERCEL_PROJECT_PRODUCTION_URL}`,
+      process.env.NEXT_PUBLIC_SITE_URL,
+      process.env.NEXT_PUBLIC_APP_URL
+    ].filter((value): value is string => Boolean(value));
   }
 
   return ["http://localhost:3000", "http://127.0.0.1:3000"];

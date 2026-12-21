@@ -10,6 +10,7 @@ type TonightResponse = {
   highlights: TonightObject[];
   generatedAt: string;
   source?: string;
+  darkWindow?: boolean;
 };
 
 const ENTRY_COUNT = 5;
@@ -22,6 +23,13 @@ const formatTimestamp = (date: Date) =>
 // ("Alt: 42°") from the astronomy-engine fallback. Only the former needs
 // viewer-local formatting.
 const isIsoInstant = (value: string) => ISO_INSTANT.test(value);
+
+function bestTimeLabel(value: string) {
+  if (value === "Rising later") return "Rises later";
+  if (value === "Now visible") return "Visible now";
+  const alt = value.match(/^Alt: (-?\d+)°$/);
+  return alt ? `${alt[1]}° above horizon` : `Best ${value}`;
+}
 
 const METRIC_TOOLTIPS: Record<string, string> = {
   Mag: "Astronomical magnitude: lower numbers are brighter",
@@ -39,12 +47,13 @@ function altitudePercent(item: TonightObject): number | null {
 /**
  * Tonight's log. A pinned, scroll-scrubbed torch sweeps down a field-log page
  * (CSS scroll-driven animation in home.css, no JavaScript). The entries come
- * from /api/sky/tonight. Until that feed answers, and whenever it fails, the
- * page shows the three repo mock rows stamped SAMPLE.
+ * from /api/sky/tonight. Until that feed answers, the page shows the three repo
+ * mock rows stamped SAMPLE. If it fails, one row says so and offers Retry.
  */
 export default function TonightLog() {
   const [data, setData] = useState<TonightResponse | null>(null);
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const geo = useGeolocation();
 
   useEffect(() => {
@@ -72,13 +81,16 @@ export default function TonightLog() {
     return () => {
       isMounted = false;
     };
-  }, [geo.status, geo.lat, geo.lng]);
+  }, [geo.status, geo.lat, geo.lng, attempt]);
 
-  const live = data !== null && data.highlights.length > 0;
-  const sample = !live;
-  const items = (live ? data.highlights : tonightHighlights).slice(0, ENTRY_COUNT);
+  // The API answers with the mock rows (source "mock") when it has nothing real.
+  const live = data !== null && data.source !== "mock";
+  const unavailable = !live && (failed || data !== null);
+  const sample = !live && !unavailable;
+  const items = (live ? data.highlights : sample ? tonightHighlights : []).slice(0, ENTRY_COUNT);
+  const empty = live && items.length === 0;
   const short = live && items.length < ENTRY_COUNT;
-  const rows = items.length + (short ? 1 : 0);
+  const rows = items.length + (short || unavailable ? 1 : 0);
 
   return (
     <section id="tonight" className="torch-track" aria-labelledby="tonight-h">
@@ -102,7 +114,7 @@ export default function TonightLog() {
           <div className="sheet-content">
             <div className="sheet-head">
               <p className="mono">
-                {sample ? (failed ? "Feed unavailable. Sample rows." : "Sample rows until the feed answers.") : "Live from the sky feed."}
+                {unavailable ? "Feed unavailable." : sample ? "Sample rows until the feed answers." : "Live from the sky feed."}
               </p>
             </div>
             {sample && <span className="stamp sheet-stamp">Sample</span>}
@@ -116,11 +128,13 @@ export default function TonightLog() {
                     <div>
                       <div className="entry-name">{item.name}</div>
                       <span className="entry-line">
-                        {item.type} · best{" "}
+                        {item.type} ·{" "}
                         {isIsoInstant(item.bestTime) ? (
-                          <LocalTime iso={item.bestTime} format={formatTimestamp} />
+                          <>
+                            Best at <LocalTime iso={item.bestTime} format={formatTimestamp} />
+                          </>
                         ) : (
-                          item.bestTime
+                          bestTimeLabel(item.bestTime)
                         )}
                       </span>
                     </div>
@@ -138,13 +152,32 @@ export default function TonightLog() {
                   </li>
                 );
               })}
+              {unavailable && (
+                <li className="entry entry-end">
+                  <span className="entry-n dark" aria-hidden="true">
+                    -
+                  </span>
+                  <div>
+                    <div className="entry-line">Tonight&apos;s targets are unavailable.</div>
+                    <button type="button" className="entry-retry" onClick={() => setAttempt((n) => n + 1)}>
+                      Retry
+                    </button>
+                  </div>
+                </li>
+              )}
               {short && (
                 <li className="entry entry-end">
                   <span className="entry-n dark" aria-hidden="true">
                     -
                   </span>
                   <div>
-                    <div className="entry-line">Nothing else bright tonight.</div>
+                    <div className="entry-line">
+                      {!empty
+                        ? "Nothing else bright tonight."
+                        : data.darkWindow === false
+                          ? "The sky does not get dark tonight."
+                          : "Nothing bright is up during tonight's dark hours."}
+                    </div>
                   </div>
                 </li>
               )}
@@ -152,15 +185,14 @@ export default function TonightLog() {
 
             <div className="sheet-foot">
               <span className="mono">
-                {data?.generatedAt ? (
+                {live && data.generatedAt ? (
                   <>
                     Updated <LocalTime iso={data.generatedAt} format={formatTimestamp} />
                   </>
                 ) : (
-                  "Live feed"
+                  !unavailable && (sample ? "Loading" : "Live feed")
                 )}
               </span>
-              {data?.source && <span className="mono">Source: {data.source}</span>}
             </div>
           </div>
         </div>

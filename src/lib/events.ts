@@ -72,6 +72,13 @@ function showersForYear(year: number): MeteorShower[] {
   }));
 }
 
+function visibilityFromScore(score: number): AstronomyEvent["visibility"] {
+  if (score >= 80) return "excellent";
+  if (score >= 60) return "good";
+  if (score >= 40) return "fair";
+  return "poor";
+}
+
 /**
  * Generate upcoming moon phase events
  */
@@ -123,7 +130,7 @@ function generateMoonEvents(fromDate: Date, toDate: Date): AstronomyEvent[] {
         date: current.toISOString(),
         dateDisplay: formatDate(current),
         window: "All night",
-        visibility: phase.illumination > 80 ? "excellent" : "good",
+        visibility: visibilityFromScore(100 - phase.illumination),
         visibilityScore: 100 - phase.illumination,
         summary,
         type: "moon"
@@ -180,12 +187,7 @@ function generateMeteorShowerEvents(
       const baseScore = Math.min(100, shower.zhr);
       const moonInterference = moonPhase.illumination;
       const visibilityScore = Math.round(baseScore * (1 - moonInterference / 150));
-      
-      let visibility: AstronomyEvent["visibility"];
-      if (visibilityScore >= 80) visibility = "excellent";
-      else if (visibilityScore >= 60) visibility = "good";
-      else if (visibilityScore >= 40) visibility = "fair";
-      else visibility = "poor";
+      const visibility = visibilityFromScore(visibilityScore);
       
       const moonCondition = moonPhase.illumination < 30 
         ? "Dark skies - excellent conditions!"
@@ -210,24 +212,6 @@ function generateMeteorShowerEvents(
   
   return events;
 }
-
-/**
- * One-off 2026 entries that are not computed. They are only emitted for 2026
- * so they cannot show up as wrong dates in later years.
- * UNVERIFIED: the Mars-Jupiter "conjunction" date has no source on file.
- */
-const YEAR_LIMITED_EVENTS_2026 = [
-  {
-    date: new Date("2026-03-15"),
-    title: "Mars-Jupiter Conjunction",
-    summary: "Mars and Jupiter appear very close in the evening sky.",
-    visibility: "good" as const,
-    score: 85,
-    // The events feed's "Conjunctions" filter tab matches on the `type`
-    // field, not the title text.
-    type: "conjunction" as const,
-  },
-];
 
 type ComputedEvent = {
   id: string;
@@ -338,8 +322,7 @@ function computePlanetEvents(from: Date, to: Date): ComputedEvent[] {
 
 /**
  * Generate planetary, seasonal and eclipse events. Everything here is computed
- * with astronomy-engine, so it works for any year. Only the 2026 one-offs above
- * are year-limited.
+ * with astronomy-engine, so it works for any year.
  */
 function generatePlanetaryEvents(fromDate: Date, toDate: Date): AstronomyEvent[] {
   const events: AstronomyEvent[] = [];
@@ -348,15 +331,6 @@ function generatePlanetaryEvents(fromDate: Date, toDate: Date): AstronomyEvent[]
     ...computeSeasonEvents(fromDate.getUTCFullYear(), toDate.getUTCFullYear()),
     ...computePlanetEvents(fromDate, toDate),
     ...computeEclipseEvents(fromDate, toDate),
-    ...YEAR_LIMITED_EVENTS_2026.map((e) => ({
-      id: `planet-${isoDay(e.date)}`,
-      date: e.date,
-      title: e.title,
-      summary: e.summary,
-      visibility: e.visibility,
-      score: e.score,
-      type: e.type,
-    })),
   ];
 
   for (const event of computed) {

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import useGeolocation from "@/hooks/useGeolocation";
+import LocalTime from "@/components/LocalTime";
 
 const DEFAULT_LAT = 36.1147;
 const DEFAULT_LNG = -115.1728;
@@ -10,7 +11,7 @@ type ISSPass = {
   risetime: string;
   duration: number;
   brightness: "visible" | "possibly-visible" | "not-visible";
-  formatted: { time: string; riseDirection: string; setDirection: string; maxAltitude: string };
+  formatted: { riseDirection: string; setDirection: string; maxAltitude: string };
 };
 
 type ISSData = {
@@ -32,6 +33,15 @@ const BRIGHTNESS: Record<ISSPass["brightness"], string> = {
   "possibly-visible": "Visible",
   "not-visible": "Dim"
 };
+
+const formatPassDate = (date: Date) =>
+  date.toLocaleString(undefined, {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit"
+  });
 
 function useTarget() {
   const geo = useGeolocation();
@@ -104,7 +114,7 @@ function IssStrip({ lat, lng }: { lat: number; lng: number }) {
         )}
         {next && (
           <p className="mono" style={{ marginTop: 8 }}>
-            Next pass {next.formatted.time}: {next.formatted.riseDirection} to {next.formatted.setDirection}, max{" "}
+            Next pass <LocalTime iso={next.risetime} format={formatPassDate} />: {next.formatted.riseDirection} to {next.formatted.setDirection}, max{" "}
             {next.formatted.maxAltitude}, {BRIGHTNESS[next.brightness]}, {Math.round(next.duration / 60)} min.
           </p>
         )}
@@ -118,7 +128,9 @@ function IssStrip({ lat, lng }: { lat: number; lng: number }) {
               <ul className="mini-list mono">
                 {data.passes.slice(1).map((p) => (
                   <li key={p.risetime}>
-                    <span>{p.formatted.time}</span>
+                    <span>
+                      <LocalTime iso={p.risetime} format={formatPassDate} />
+                    </span>
                     <span>
                       {p.formatted.riseDirection} to {p.formatted.setDirection}, {p.formatted.maxAltitude}
                     </span>

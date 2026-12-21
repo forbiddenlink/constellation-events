@@ -17,13 +17,13 @@ export default function LocationsMapPanel() {
   const [showLightPollution, setShowLightPollution] = useState(true);
   const [overlayOpacity, setOverlayOpacity] = useState(0.7);
   const [stats, setStats] = useState<{
-    userDarkSkyScore: number | null;
+    userDarkSkyScore: number | null | undefined; // null: outside coverage
     moonIllumination: number | null;
     cloudCover: number | null;
     weatherQuality: number | null;
     weatherSource: string | null;
   }>({
-    userDarkSkyScore: null,
+    userDarkSkyScore: undefined,
     moonIllumination: null,
     cloudCover: null,
     weatherQuality: null,
@@ -48,7 +48,7 @@ export default function LocationsMapPanel() {
       .then((res) => {
         if (!res.ok) throw new Error(`Failed to load location stats: ${res.status}`);
         return res.json() as Promise<{
-          userDarkSkyScore?: number;
+          userDarkSkyScore?: number | null;
           conditions?: {
             moonIllumination?: number;
             cloudCover?: number | null;
@@ -59,7 +59,7 @@ export default function LocationsMapPanel() {
       })
       .then((payload) => {
         setStats({
-          userDarkSkyScore: payload.userDarkSkyScore ?? null,
+          userDarkSkyScore: payload.userDarkSkyScore,
           moonIllumination: payload.conditions?.moonIllumination ?? null,
           cloudCover: payload.conditions?.cloudCover ?? null,
           weatherQuality: payload.conditions?.weatherQuality ?? null,
@@ -77,6 +77,8 @@ export default function LocationsMapPanel() {
 
   const estimatedBortle =
     stats.userDarkSkyScore === null
+      ? "Not rated here"
+      : stats.userDarkSkyScore === undefined
       ? "n/a"
       : String(Math.max(1, Math.min(9, Math.round(9 - stats.userDarkSkyScore / 12))));
 
@@ -86,7 +88,7 @@ export default function LocationsMapPanel() {
         <div>
           <div className="text-xs uppercase tracking-[0.3em] text-starlight/50">Sky quality map</div>
           <p className="mt-2 text-sm text-starlight/60">
-            Toggle layers to compare light pollution with local conditions.
+            Light pollution map with local cloud and moon readings.
           </p>
         </div>
         <div className="flex items-center gap-2 text-xs">
@@ -98,25 +100,11 @@ export default function LocationsMapPanel() {
           >
             Light pollution
           </button>
-          <button
-            disabled
-            className="rounded-full border border-white/10 px-3 py-1 text-starlight/30 cursor-not-allowed"
-            title="Cloud overlay coming soon"
-          >
-            Clouds
-          </button>
-          <button
-            disabled
-            className="rounded-full border border-white/10 px-3 py-1 text-starlight/30 cursor-not-allowed"
-            title="Moon illumination overlay coming soon"
-          >
-            Moon
-          </button>
         </div>
       </div>
       <div className="mt-4 rounded-2xl border border-white/10 bg-white/5 p-4">
         <div className="mb-2 flex items-center justify-between text-xs text-starlight/60">
-          <label htmlFor="light-pollution-slider">Light pollution intensity</label>
+          <label htmlFor="light-pollution-slider">Overlay opacity</label>
           <span>{Math.round(overlayOpacity * 100)}%</span>
         </div>
         <input
@@ -126,13 +114,10 @@ export default function LocationsMapPanel() {
           max={90}
           value={Math.round(overlayOpacity * 100)}
           onChange={(event) => setOverlayOpacity(Number(event.target.value) / 100)}
-          className="h-2 w-full cursor-pointer accent-aurora"
-          aria-label="Light pollution intensity slider"
+          className="h-6 w-full cursor-pointer accent-aurora"
+          aria-label="Overlay opacity"
         />
-        <div className="mt-3 flex items-center justify-between text-[11px] text-starlight/50">
-          <span>Darker is better</span>
-          <span className="rounded-full border border-white/20 px-2 py-1">Bortle map overlay</span>
-        </div>
+        <div className="mt-3 text-[11px] text-starlight/50">Darker is better</div>
       </div>
       <div className="mt-4 grid gap-4 sm:grid-cols-3">
         {[

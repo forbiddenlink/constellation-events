@@ -383,6 +383,14 @@ describe("TonightPlannerPanel", () => {
     });
   });
 
+  it("says Not rated here when the dark-sky score is unknown", async () => {
+    mockFetch.mockImplementation(() => mockJsonResponse({ ...mockPlannerData, localDarkSkyScore: null }));
+
+    render(<TonightPlannerPanel />);
+
+    expect(await screen.findByText("Not rated here")).toBeInTheDocument();
+  });
+
   it("handles n/a weather quality", async () => {
     mockFetch.mockImplementation(() => mockJsonResponse({ ...mockPlannerData, weather: null }));
 
@@ -391,5 +399,12 @@ describe("TonightPlannerPanel", () => {
     await waitFor(() => {
       expect(screen.getByText(/Weather quality n\/a/)).toBeInTheDocument();
     });
+  });
+
+  it("says there is no dark window when the plan has none", async () => {
+    mockUseGeolocation.mockReturnValue({ status: "idle", lat: null, lng: null } as ReturnType<typeof useGeolocation>);
+    mockFetch.mockReturnValueOnce(mockJsonResponse({ ...mockPlannerData, optimalWindow: null }));
+    render(<TonightPlannerPanel />);
+    expect(await screen.findByText("No dark window tonight")).toBeInTheDocument();
   });
 });

@@ -3,7 +3,7 @@ import SectionHeading from "@/components/SectionHeading";
 import ContactForm from "@/components/ContactForm";
 
 export const metadata: Metadata = {
-  title: "Contact the Constellation Team",
+  title: "Contact",
   description: "Get in touch with the Constellation team. Questions about dark sky locations, celestial events, or the marketplace? We're here to help.",
   openGraph: {
     title: "Contact the Constellation Team | Constellation",
@@ -47,7 +47,7 @@ export default function ContactPage() {
           <li>
             <h2>Marketplace Support</h2>
             <p>
-              Questions about telescope listings, seller verification, or transactions:{" "}
+              Questions about telescope listings:{" "}
               <a href="mailto:marketplace@constellation.app" className="text-aurora hover:underline">
                 marketplace@constellation.app
               </a>
@@ -59,8 +59,7 @@ export default function ContactPage() {
           <li>
             <h3 className="eyebrow">Response Time</h3>
             <p>
-              We typically respond within 24-48 hours. For urgent matters, please include
-              &quot;URGENT&quot; in your subject line.
+              Replies are not guaranteed.
             </p>
           </li>
           <li>

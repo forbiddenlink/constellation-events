@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 import ListingCard from "@/components/ListingCard";
 import LoadingSpinner from "@/components/LoadingSpinner";
@@ -11,7 +11,12 @@ import type {
   MarketplaceListing,
   MarketplaceSort
 } from "@/lib/marketplace";
-import { MARKETPLACE_CATEGORIES, MARKETPLACE_CONDITIONS, isSeedListing } from "@/lib/marketplace";
+import {
+  MARKETPLACE_CATEGORIES,
+  MARKETPLACE_CONDITIONS,
+  MARKETPLACE_MAX_LENGTHS,
+  isSeedListing
+} from "@/lib/marketplace";
 
 type MarketplaceResponse = {
   listings: MarketplaceListing[];
@@ -36,6 +41,9 @@ const MAX_UPLOAD_INPUT_BYTES = 20 * 1024 * 1024;
 const OPTIMIZED_IMAGE_TYPE = "image/webp";
 const OPTIMIZED_IMAGE_QUALITY = 0.86;
 const OPTIMIZED_MAX_DIMENSION = 2000;
+const PRICE_SLIDER_MAX = 3000;
+const PRICE_SLIDER_STEP = 50;
+const CREATE_ERROR_FALLBACK = "We could not save the listing. Check each field and try again.";
 
 const SELLER_FORM_DEFAULTS = {
   title: "",
@@ -163,10 +171,13 @@ export default function MarketplaceBrowser() {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("all");
   const [condition, setCondition] = useState("all");
-  const [maxPrice, setMaxPrice] = useState(1600);
+  // null means no price cap. The slider end grows to fit the dearest listing seen.
+  const [maxPrice, setMaxPrice] = useState<number | null>(null);
+  const [priceCeiling, setPriceCeiling] = useState(PRICE_SLIDER_MAX);
   const [sort, setSort] = useState<MarketplaceSort>("featured");
   const [refreshTick, setRefreshTick] = useState(0);
-  const [createStatus, setCreateStatus] = useState<"idle" | "saving" | "error" | "success">("idle");
+  const [createStatus, setCreateStatus] = useState<"idle" | "saving" | "error" | "success" | "review">("idle");
+  const [createError, setCreateError] = useState("");
   const [uploadStatus, setUploadStatus] = useState<
     "idle" | "preparing" | "requesting" | "uploading" | "error" | "success"
   >("idle");
@@ -194,6 +205,26 @@ export default function MarketplaceBrowser() {
   const [selectedListing, setSelectedListing] = useState<MarketplaceListing | null>(null);
   const [contactSent, setContactSent] = useState(false);
   const filteredListings = data?.listings ?? [];
+  const detailRef = useRef<HTMLDivElement>(null);
+  const [tapCount, setTapCount] = useState(0);
+  const hasFilters = Boolean(query) || category !== "all" || condition !== "all" || maxPrice !== null;
+
+  function resetFilters() {
+    setQuery("");
+    setCategory("all");
+    setCondition("all");
+    setMaxPrice(null);
+  }
+
+  // Below lg the detail panel sits under the list, so bring it to the reader.
+  useEffect(() => {
+    if (!tapCount) return;
+    const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    detailRef.current?.scrollIntoView?.({
+      behavior: reduceMotion ? "instant" : "smooth",
+      block: "start"
+    });
+  }, [tapCount]);
 
   // Select first listing by default when data loads
   useEffect(() => {
@@ -207,7 +238,7 @@ export default function MarketplaceBrowser() {
     if (query.trim()) params.set("q", query.trim());
     if (category !== "all") params.set("category", category);
     if (condition !== "all") params.set("condition", condition);
-    params.set("maxPrice", String(maxPrice));
+    if (maxPrice !== null) params.set("maxPrice", String(maxPrice));
     params.set("sort", sort);
     // Harmless when the signed-in user isn't an admin - the server ignores
     // scope=all and returns the public listings only in that case.
@@ -226,6 +257,14 @@ export default function MarketplaceBrowser() {
         })
         .then((payload) => {
           setData(payload);
+          setPriceCeiling((prev) =>
+            Math.max(
+              prev,
+              ...payload.listings.map(
+                (listing) => Math.ceil(listing.priceUsd / PRICE_SLIDER_STEP) * PRICE_SLIDER_STEP
+              )
+            )
+          );
           setStatus("idle");
         })
         .catch((error) => {
@@ -341,7 +380,9 @@ export default function MarketplaceBrowser() {
       });
 
       if (!response.ok) {
-        throw new Error(`Create listing failed: ${response.status}`);
+        setCreateError(await readErrorMessage(response, CREATE_ERROR_FALLBACK));
+        setCreateStatus("error");
+        return;
       }
 
       setSellerForm({ ...SELLER_FORM_DEFAULTS });
@@ -353,12 +394,17 @@ export default function MarketplaceBrowser() {
       // Optimistically add the new listing
       const newListing = await response.json();
       if (newListing.listing) {
-          setData(prev => prev ? { ...prev, listings: [newListing.listing, ...prev.listings], count: prev.count + 1 } : null);
+          setData(prev => prev ? { ...prev, listings: [{ ...newListing.listing, isOwner: true }, ...prev.listings], count: prev.count + 1 } : null);
       }
 
+      if (newListing.listing?.status === "pending") {
+        setCreateStatus("review");
+        return;
+      }
       setCreateStatus("success");
       setTimeout(() => setCreateStatus("idle"), 1600);
     } catch {
+      setCreateError(CREATE_ERROR_FALLBACK);
       setCreateStatus("error");
     }
   }
@@ -445,13 +491,9 @@ export default function MarketplaceBrowser() {
     const isSample = isSeedListing(listing);
     return (
       <>
-        {listing.imageUrl ? (
+        {listing.imageUrl && (
           <div className="h-48 lg:h-64 w-full bg-cover bg-center rounded-2xl overflow-hidden" style={{ backgroundImage: `url(${listing.imageUrl})` }}>
             <div className="h-full w-full bg-gradient-to-t from-deep-space to-transparent" />
-          </div>
-        ) : (
-          <div className="plate-empty h-48 lg:h-64 w-full" role="img" aria-label="No image available">
-            <span className="plate-empty-label" aria-hidden="true">No image available</span>
           </div>
         )}
         <div className="p-5">
@@ -483,7 +525,7 @@ export default function MarketplaceBrowser() {
             onClick={() => handleContactSeller(listing)}
             className="button-primary mt-6 w-full"
           >
-            {contactSent ? "Email opened ✓" : "Inquire about listing"}
+            {contactSent ? "Email opened ✓" : "Email the site about this listing"}
           </button>
           )}
           {!isSample && (
@@ -551,16 +593,19 @@ export default function MarketplaceBrowser() {
               <div className="flex flex-col gap-1">
                 <div className="flex items-center justify-between text-xs text-starlight/50">
                   <span>Max price</span>
-                  <span className="font-mono">${maxPrice.toLocaleString()}</span>
+                  <span className="font-mono">{maxPrice === null ? "Any" : `$${maxPrice.toLocaleString()}`}</span>
                 </div>
                 <input
                   type="range"
                   min={50}
-                  max={3000}
-                  step={50}
-                  value={maxPrice}
-                  onChange={(event) => setMaxPrice(Number(event.target.value))}
-                  className="h-2 w-full cursor-pointer accent-aurora"
+                  max={priceCeiling}
+                  step={PRICE_SLIDER_STEP}
+                  value={maxPrice ?? priceCeiling}
+                  onChange={(event) => {
+                    const value = Number(event.target.value);
+                    setMaxPrice(value >= priceCeiling ? null : value);
+                  }}
+                  className="h-6 w-full cursor-pointer accent-aurora"
                   aria-label="Maximum price"
                 />
               </div>
@@ -576,6 +621,11 @@ export default function MarketplaceBrowser() {
                 <option value="newest">Newest first</option>
               </select>
             </div>
+            {hasFilters && (
+              <button type="button" onClick={resetFilters} className="button-ghost mt-4">
+                Reset filters
+              </button>
+            )}
           </div>
 
           {/* Listing table */}
@@ -598,7 +648,10 @@ export default function MarketplaceBrowser() {
                 {filteredListings.map((listing) => (
                   <button
                     key={listing.id}
-                    onClick={() => setSelectedListing(listing)}
+                    onClick={() => {
+                      setSelectedListing(listing);
+                      setTapCount((count) => count + 1);
+                    }}
                     className={`w-full text-left cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-aurora transition-colors ${
                       selectedListing?.id === listing.id ? "bg-white/5" : ""
                     }`}
@@ -613,7 +666,7 @@ export default function MarketplaceBrowser() {
 
           {/* Mobile detail panel (shows below list on small screens) */}
           {selectedListing && (
-            <div className="glass rounded-2xl overflow-hidden lg:hidden">
+            <div ref={detailRef} className="glass scroll-mt-24 rounded-2xl overflow-hidden lg:hidden">
               <div className="px-5 pt-4">
                 <div className="text-xs uppercase tracking-[0.3em] text-starlight/50">Selected listing</div>
               </div>
@@ -656,32 +709,41 @@ export default function MarketplaceBrowser() {
                   </button>
                 </div>
                 {authMode === "signUp" && (
-                  <input
-                    type="text"
-                    value={authName}
-                    onChange={(e) => setAuthName(e.target.value)}
-                    placeholder="Name"
-                    required
-                    className="rounded-xl bg-white/5 border border-white/10 p-2.5 text-xs text-starlight placeholder:text-starlight/50 focus:outline-none focus:ring-1 focus:ring-aurora"
-                  />
+                  <label className="block text-[11px] text-starlight/60">
+                    Name
+                    <input
+                      type="text"
+                      value={authName}
+                      onChange={(e) => setAuthName(e.target.value)}
+                      placeholder="Name"
+                      required
+                      className="mt-1 w-full rounded-xl bg-white/5 border border-white/10 p-2.5 text-xs text-starlight placeholder:text-starlight/50 focus:outline-none focus:ring-1 focus:ring-aurora"
+                    />
+                  </label>
                 )}
-                <input
-                  type="email"
-                  value={authEmail}
-                  onChange={(e) => setAuthEmail(e.target.value)}
-                  placeholder="Email"
-                  required
-                  className="rounded-xl bg-white/5 border border-white/10 p-2.5 text-xs text-starlight placeholder:text-starlight/50 focus:outline-none focus:ring-1 focus:ring-aurora"
-                />
-                <input
-                  type="password"
-                  value={authPassword}
-                  onChange={(e) => setAuthPassword(e.target.value)}
-                  placeholder="Password"
-                  required
-                  minLength={8}
-                  className="rounded-xl bg-white/5 border border-white/10 p-2.5 text-xs text-starlight placeholder:text-starlight/50 focus:outline-none focus:ring-1 focus:ring-aurora"
-                />
+                <label className="block text-[11px] text-starlight/60">
+                  Email
+                  <input
+                    type="email"
+                    value={authEmail}
+                    onChange={(e) => setAuthEmail(e.target.value)}
+                    placeholder="Email"
+                    required
+                    className="mt-1 w-full rounded-xl bg-white/5 border border-white/10 p-2.5 text-xs text-starlight placeholder:text-starlight/50 focus:outline-none focus:ring-1 focus:ring-aurora"
+                  />
+                </label>
+                <label className="block text-[11px] text-starlight/60">
+                  Password
+                  <input
+                    type="password"
+                    value={authPassword}
+                    onChange={(e) => setAuthPassword(e.target.value)}
+                    placeholder="Password"
+                    required
+                    minLength={8}
+                    className="mt-1 w-full rounded-xl bg-white/5 border border-white/10 p-2.5 text-xs text-starlight placeholder:text-starlight/50 focus:outline-none focus:ring-1 focus:ring-aurora"
+                  />
+                </label>
                 <button
                   type="submit"
                   disabled={authStatus === "pending"}
@@ -695,7 +757,7 @@ export default function MarketplaceBrowser() {
               </form>
             )}
             <p className="mt-2 text-[11px] text-starlight/50">
-              Sign in to create and manage your own listings.
+              Sign in to create a listing.
             </p>
           </div>
 
@@ -719,6 +781,8 @@ export default function MarketplaceBrowser() {
                     <input
                       value={sellerForm.title}
                       onChange={(e) => setSellerForm({...sellerForm, title: e.target.value})}
+                      minLength={4}
+                      maxLength={MARKETPLACE_MAX_LENGTHS.title}
                       required
                       className="mt-1.5 w-full rounded-xl bg-white/5 border border-white/10 p-2.5 text-sm text-starlight focus:outline-none focus:ring-1 focus:ring-aurora"
                       placeholder="e.g. Celestron NexStar 8SE"
@@ -763,6 +827,7 @@ export default function MarketplaceBrowser() {
                       <input
                         value={sellerForm.city}
                         onChange={(e) => setSellerForm({...sellerForm, city: e.target.value})}
+                        maxLength={MARKETPLACE_MAX_LENGTHS.city}
                         required
                         className="mt-1.5 w-full rounded-xl bg-white/5 border border-white/10 p-2.5 text-sm text-starlight focus:outline-none focus:ring-1 focus:ring-aurora"
                         placeholder="e.g. Tucson, AZ"
@@ -775,6 +840,9 @@ export default function MarketplaceBrowser() {
                       <input
                         value={sellerForm.tag}
                         onChange={(e) => setSellerForm({...sellerForm, tag: e.target.value})}
+                        required
+                        minLength={3}
+                        maxLength={MARKETPLACE_MAX_LENGTHS.tag}
                         className="mt-1.5 w-full rounded-xl bg-white/5 border border-white/10 p-2.5 text-sm text-starlight focus:outline-none focus:ring-1 focus:ring-aurora"
                         placeholder="e.g. Motorized tracking"
                       />
@@ -798,6 +866,7 @@ export default function MarketplaceBrowser() {
                       onChange={(e) => setSellerForm({...sellerForm, description: e.target.value})}
                       required
                       rows={4}
+                      maxLength={320}
                       className="mt-1.5 w-full rounded-xl bg-white/5 border border-white/10 p-2.5 text-sm text-starlight focus:outline-none focus:ring-1 focus:ring-aurora"
                     />
                   </label>
@@ -829,8 +898,9 @@ export default function MarketplaceBrowser() {
                   {sellerForm.imageUrl && (
                     <div className="text-xs text-aurora truncate">Image ready: {sellerForm.imageUrl}</div>
                   )}
-                  {createStatus === "error" && <div className="text-xs text-ember">Submission failed. Check fields and try again.</div>}
+                  {createStatus === "error" && <div role="alert" className="text-xs text-ember">{createError}</div>}
                   {createStatus === "success" && <div className="text-xs text-aurora">Listing created successfully.</div>}
+                  {createStatus === "review" && <div role="status" className="text-xs text-aurora">Listing submitted. It appears after review.</div>}
                   <div className="flex justify-end">
                     <button
                       type="submit"

@@ -3,10 +3,10 @@ import Link from "next/link";
 
 export const metadata: Metadata = {
   title: "About Constellation",
-  description: "Learn about Constellation's mission to help stargazers find dark skies, track celestial events, and connect with the astronomy community.",
+  description: "Learn about Constellation's mission to help stargazers find dark skies and track celestial events.",
   openGraph: {
     title: "About Constellation",
-    description: "Learn about Constellation's mission to help stargazers find dark skies, track celestial events, and connect with the astronomy community.",
+    description: "Learn about Constellation's mission to help stargazers find dark skies and track celestial events.",
     images: ["/opengraph-image"]
   }
 };
@@ -18,7 +18,7 @@ const TOOLKIT = [
   },
   {
     title: "Event Calendar",
-    description: "Upcoming meteor showers, moon phases, and planetary conjunctions, each with a visibility score for your location and an Add to calendar button. Constellation does not send alerts or notifications."
+    description: "Upcoming meteor showers, moon phases, and planetary conjunctions, each with a visibility score and an Add to calendar button. Scores reflect moonlight and event strength, not your location. Constellation does not send alerts or notifications."
   },
   {
     title: "Dark-Sky Finder",
@@ -85,11 +85,11 @@ export default function AboutPage() {
               <h3>Event Forecasting</h3>
               <p>
                 Meteor showers, planetary conjunctions, and lunar events, all with
-                visibility scores tailored to your location.
+                visibility scores that reflect moonlight and event strength, not your location.
               </p>
             </li>
             <li>
-              <h3>Community Marketplace</h3>
+              <h3>Marketplace</h3>
               <p>
                 A space for astronomy gear listings, with condition notes and seller
                 descriptions. Sample listings are labeled as such.
@@ -131,13 +131,11 @@ export default function AboutPage() {
 
       <section className="about-section">
         <div>
-          <div className="eyebrow">The Creator</div>
-          <h2>Built by stargazers, for stargazers</h2>
+          <div className="eyebrow">The Project</div>
+          <h2>What this is</h2>
         </div>
         <p>
-          Constellation was born from countless nights spent searching for dark skies,
-          checking weather apps, and wishing there was one place that brought it all together.
-          We built the tool we always wanted, and now we&apos;re sharing it with the community.
+          Constellation is a free tool for planning a night of stargazing.
         </p>
       </section>
 

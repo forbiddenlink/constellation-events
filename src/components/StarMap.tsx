@@ -100,7 +100,7 @@ export default function StarMap({ showLightPollution, overlayOpacity }: StarMapP
         <div className="absolute inset-0 grid place-items-center p-6 text-center text-sm text-starlight/55">
           <div>
             <div className="text-starlight/60">Sky map unavailable</div>
-            <div className="mt-1 text-xs text-starlight/50">Map service not configured</div>
+            <div className="mt-1 text-xs text-starlight/50">The map is not available right now.</div>
           </div>
         </div>
       )}

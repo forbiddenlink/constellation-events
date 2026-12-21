@@ -5,10 +5,10 @@ import EventsRail from "@/components/EventsRail";
 
 export const metadata: Metadata = {
   title: "Celestial Events",
-  description: "Discover upcoming meteor showers, planetary alignments, eclipses, and lunar events. Get visibility scores based on your location and optimal viewing times.",
+  description: "Discover upcoming meteor showers, planetary alignments, eclipses, and lunar events. Get visibility scores based on moonlight and event strength, and suggested viewing times.",
   openGraph: {
     title: "Celestial Events | Constellation",
-    description: "Discover upcoming meteor showers, planetary alignments, eclipses, and lunar events with location-based visibility scores.",
+    description: "Discover upcoming meteor showers, planetary alignments, eclipses, and lunar events with visibility scores.",
     images: ["/opengraph-image"]
   }
 };
@@ -19,7 +19,7 @@ export default function EventsPage() {
       <SectionHeading
         eyebrow="Events"
         title="Celestial calendar"
-        subtitle="Plan for meteor showers, planetary alignments, and rare lunar features with visibility scored by location."
+        subtitle="Plan for meteor showers, planetary alignments, and rare lunar features. Scores reflect moonlight and event strength, not your location."
         as="h1"
       />
       <EventsRail />

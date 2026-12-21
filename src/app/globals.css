@@ -134,6 +134,16 @@ select option {
   filter: saturate(0.7);
 }
 
+/* Scrollbars (inherited by scrollers) and timeline dots, which set inline colors */
+.night-vision {
+  scrollbar-color: #7a1010 var(--nv-bg-primary);
+}
+
+.night-vision .rail-dot {
+  background-color: var(--nv-accent) !important;
+  box-shadow: none !important;
+}
+
 .night-vision body {
   background: var(--nv-bg-primary) !important;
   color: var(--nv-text-primary) !important;

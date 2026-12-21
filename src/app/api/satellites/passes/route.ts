@@ -127,7 +127,7 @@ export async function GET(request: Request) {
     console.error("[api/satellites/passes] Error:", error);
     return NextResponse.json(
       {
-        error: error instanceof Error ? error.message : "Failed to calculate passes",
+        error: "Failed to calculate passes",
         satellite: { noradId },
         observer: coords,
         passes: [],

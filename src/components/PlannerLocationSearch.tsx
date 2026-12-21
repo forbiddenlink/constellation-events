@@ -23,6 +23,14 @@ export default function PlannerLocationSearch() {
   const [showResults, setShowResults] = useState(false);
   const [locationName, setLocationName] = useState<string | null>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Geolocation state at the moment editing began, or null when not editing.
+  const [editingFrom, setEditingFrom] = useState<typeof geo | null>(null);
+
+  // A location that arrives while editing (Use my location) ends the edit.
+  if (editingFrom && geo !== editingFrom && geo.status === "ready" && !geo.error) {
+    setEditingFrom(null);
+    setLocationName(null);
+  }
 
   const search = useCallback((term: string) => {
     if (term.length < 2) {
@@ -52,11 +60,12 @@ export default function PlannerLocationSearch() {
     setQuery("");
     setResults([]);
     setShowResults(false);
+    setEditingFrom(null);
   }
 
   function handleUseMyLocation() {
+    setEditingFrom(geo); // Success switches the label to the new lat/lng
     requestGeolocation();
-    setLocationName(null); // Will show lat/lng from geo
   }
 
   const activeLabel =
@@ -67,7 +76,7 @@ export default function PlannerLocationSearch() {
 
   return (
     <div className="plan-place">
-      {activeLabel ? (
+      {activeLabel && !editingFrom ? (
         <div className="plan-place-row">
           <div className="plan-place-label">
             <svg className="plan-pin" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
@@ -77,7 +86,7 @@ export default function PlannerLocationSearch() {
           </div>
           <button
             onClick={() => {
-              setLocationName(null);
+              setEditingFrom(geo);
               setShowResults(true);
             }}
             className="link-ink"
@@ -128,6 +137,11 @@ export default function PlannerLocationSearch() {
             </svg>
             {geo.status === "loading" ? "Locating..." : "Use my location"}
           </button>
+          {geo.error ? (
+            <p role="alert" className="plan-sub">
+              Could not get your location: {geo.error}. Search for a city instead.
+            </p>
+          ) : null}
         </>
       )}
     </div>

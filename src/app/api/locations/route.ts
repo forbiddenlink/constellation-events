@@ -1,10 +1,24 @@
 import { NextResponse } from "next/server";
 import { clamp } from "@/lib/geo";
 import { parseCoordinates } from "@/lib/geo";
-import { findNearbyDarkSkyLocations, estimateDarkSkyScore } from "@/lib/locations";
+import {
+  findNearbyDarkSkyLocations,
+  findNearestDarkSkyLocation,
+  estimateDarkSkyScore
+} from "@/lib/locations";
 import { config } from "@/lib/config";
 import { calculateMoonPhase } from "@/lib/astronomy";
 import { fetchSkyQuality } from "@/lib/weather";
+import { checkRateLimit, getClientIp, RATE_LIMITS } from "@/lib/rate-limit";
+
+const DEFAULT_MAX_DISTANCE_KM = 200;
+const DEFAULT_LIMIT = 10;
+
+/** A parsed 0 is a real value to clamp; only non-numbers take the default. */
+function parseBounded(value: string | null, fallback: number, max: number) {
+  const parsed = parseInt(value ?? "", 10);
+  return clamp(Number.isFinite(parsed) ? parsed : fallback, 1, max);
+}
 
 /**
  * GET /api/locations
@@ -13,14 +27,25 @@ import { fetchSkyQuality } from "@/lib/weather";
  * Query params: lat, lng, maxDistance (km), limit
  */
 export async function GET(request: Request) {
+  const rateLimit = checkRateLimit(
+    `locations:${getClientIp(request)}`,
+    RATE_LIMITS.externalApi
+  );
+  if (!rateLimit.allowed) {
+    return NextResponse.json(
+      { error: "Rate limit exceeded", retryAfterSeconds: rateLimit.retryAfterSeconds },
+      { status: 429, headers: { "Retry-After": String(rateLimit.retryAfterSeconds) } }
+    );
+  }
+
   const { searchParams } = new URL(request.url);
   const coords = parseCoordinates(
     searchParams.get("lat"),
     searchParams.get("lng")
   ) ?? config.defaultLocation;
 
-  const maxDistance = parseInt(searchParams.get("maxDistance") || "200", 10);
-  const limit = parseInt(searchParams.get("limit") || "10", 10);
+  const maxDistance = parseBounded(searchParams.get("maxDistance"), DEFAULT_MAX_DISTANCE_KM, 1000);
+  const limit = parseBounded(searchParams.get("limit"), DEFAULT_LIMIT, 50);
 
   try {
     const [skyQuality, moonPhase] = await Promise.all([
@@ -42,11 +67,25 @@ export async function GET(request: Request) {
       }))
       .sort((a, b) => b.darkSkyScore - a.darkSkyScore);
 
-    const userDarkSkyScore = clamp(
-      estimateDarkSkyScore(coords) - moonPenalty + weatherAdjustment,
-      20,
-      99
-    );
+    const estimate = estimateDarkSkyScore(coords);
+    const userDarkSkyScore = estimate === null
+      ? null
+      : clamp(estimate - moonPenalty + weatherAdjustment, 20, 99);
+
+    let nearest = null;
+    if (locations.length === 0) {
+      const site = findNearestDarkSkyLocation(coords);
+      // The requester's weather says nothing about a site far away.
+      const sharesWeather = (site.distance ?? Infinity) <= DEFAULT_MAX_DISTANCE_KM;
+      nearest = {
+        ...site,
+        darkSkyScore: clamp(
+          site.darkSkyScore - moonPenalty + (sharesWeather ? weatherAdjustment : 0),
+          25,
+          99
+        )
+      };
+    }
 
     return NextResponse.json({
       location: coords,
@@ -58,13 +97,15 @@ export async function GET(request: Request) {
         weatherSource: skyQuality?.source ?? null
       },
       locations,
+      nearest,
       count: locations.length,
       generatedAt: new Date().toISOString()
     });
   } catch (error) {
+    console.error("[api/locations] Error:", error);
     return NextResponse.json(
       {
-        error: error instanceof Error ? error.message : "Failed to fetch locations",
+        error: "Failed to fetch locations",
         location: coords
       },
       { status: 500 }

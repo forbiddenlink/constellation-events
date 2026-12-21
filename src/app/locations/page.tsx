@@ -19,7 +19,7 @@ export default function LocationsPage() {
       <SectionHeading
         eyebrow="Dark-Sky Finder"
         title="Light pollution intelligence"
-        subtitle="Layer satellite data, cloud cover, and moonlight to pinpoint your clearest horizon."
+        subtitle="A light pollution map from satellite data, with cloud cover and moon figures for your location."
         as="h1"
       />
       <div className="grid items-start gap-6 lg:grid-cols-[1.2fr_0.8fr]">

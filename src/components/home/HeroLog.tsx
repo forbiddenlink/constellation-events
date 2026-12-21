@@ -15,8 +15,8 @@ type GeocodingResult = {
 type PlannerSummary = {
   overallQuality: { score: number; rating: string };
   visiblePlanets: { name: string }[];
-  optimalWindow: { start: string; end: string };
-  localDarkSkyScore: number;
+  optimalWindow: { start: string; end: string } | null;
+  localDarkSkyScore: number | null;
 };
 
 type SkyQualityResponse = {
@@ -267,7 +267,8 @@ export default function HeroLog() {
             <span className="field-label">Go?</span>
             <span className="mono">
               {sky.verdict ? `Tonight: ${sky.verdict}` : "Tonight"}
-              {summary ? `${sky.verdict ? ", " : ": "}best ${formatTime(summary.optimalWindow.start)} to ${formatTime(summary.optimalWindow.end)}` : ""}
+              {summary?.optimalWindow ? `${sky.verdict ? ", " : ": "}best ${formatTime(summary.optimalWindow.start)} to ${formatTime(summary.optimalWindow.end)}` : ""}
+              {summary && !summary.optimalWindow ? `${sky.verdict ? ", " : ": "}no dark window` : ""}
             </span>
           </div>
         )}
@@ -281,7 +282,7 @@ export default function HeroLog() {
               <span className="figure-l">planets up tonight</span>
             </li>
             <li className="figure">
-              <span className="figure-n">{summary.localDarkSkyScore}</span>
+              <span className={summary.localDarkSkyScore === null ? "figure-l" : "figure-n"}>{summary.localDarkSkyScore ?? "Not rated here"}</span>
               <span className="figure-l">dark-sky score</span>
             </li>
             <li className="figure">
