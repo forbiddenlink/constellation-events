@@ -200,7 +200,6 @@ export default function MarketplaceBrowser() {
 
   const [showSellerForm, setShowSellerForm] = useState(false);
   const [selectedListing, setSelectedListing] = useState<MarketplaceListing | null>(null);
-  const [contactSent, setContactSent] = useState(false);
   const filteredListings = data?.listings ?? [];
   const detailRef = useRef<HTMLDivElement>(null);
   const [tapCount, setTapCount] = useState(0);
@@ -437,14 +436,6 @@ export default function MarketplaceBrowser() {
     );
   }
 
-  function handleContactSeller(listing: MarketplaceListing) {
-    const subject = encodeURIComponent(`Inquiry about: ${listing.title} (ID: ${listing.id})`);
-    const body = encodeURIComponent(`Hi,\n\nI'm interested in your listing "${listing.title}" priced at $${listing.priceUsd}.\n\nPlease let me know if it's still available.\n\nThanks`);
-    window.open(`mailto:marketplace@constellation.app?subject=${subject}&body=${body}`, "_self");
-    setContactSent(true);
-    setTimeout(() => setContactSent(false), 5000);
-  }
-
   // Shared detail panel content (used on both desktop and mobile)
   function renderDetailPanel(listing: MarketplaceListing) {
     const isSample = isSeedListing(listing);
@@ -480,19 +471,12 @@ export default function MarketplaceBrowser() {
               This is placeholder data showing how a listing looks. There is no real seller to contact.
             </p>
           ) : (
-          <button
-            onClick={() => handleContactSeller(listing)}
-            className="button-primary mt-6 w-full"
+          <a
+            href={`/contact?subject=${encodeURIComponent(`Listing: ${listing.title} (ID: ${listing.id})`)}`}
+            className="button-primary mt-6 block w-full text-center"
           >
-            {contactSent ? "Email opened ✓" : "Email the site about this listing"}
-          </button>
-          )}
-          {!isSample && (
-          <p className="mt-2 text-center text-[11px] text-starlight/55">
-            {contactSent
-              ? "If your email app didn\u0027t open, email marketplace@constellation.app directly."
-              : "Opens your email app with a pre-filled inquiry."}
-          </p>
+            Ask about this listing
+          </a>
           )}
         </div>
       </>
