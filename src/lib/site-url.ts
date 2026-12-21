@@ -14,3 +14,17 @@ export function getSiteUrl(): string {
   }
   return "https://constellation-events.vercel.app";
 }
+
+/**
+ * Origins this deployment is served from in production: the per-deployment
+ * host, the production domain and any explicitly configured public URLs.
+ */
+export function getProductionOrigins(): string[] {
+  const { VERCEL_URL, VERCEL_PROJECT_PRODUCTION_URL } = process.env;
+  return [
+    VERCEL_URL && `https://${VERCEL_URL}`,
+    VERCEL_PROJECT_PRODUCTION_URL && `https://${VERCEL_PROJECT_PRODUCTION_URL}`,
+    process.env.NEXT_PUBLIC_SITE_URL,
+    process.env.NEXT_PUBLIC_APP_URL,
+  ].filter((value): value is string => Boolean(value));
+}
