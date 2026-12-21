@@ -49,7 +49,7 @@ type PlannerPayload = {
     end: Date;
     quality: number;
     duration: number;
-  };
+  } | null;
   localDarkSkyScore: number | null;
   weather: {
     cloudCover: number;
@@ -79,6 +79,7 @@ type PlannerPayload = {
     description: string;
     timing: string;
     startsAt?: string;
+    category?: "deep-sky";
   }[];
   overallQuality: {
     score: number;
@@ -124,8 +125,9 @@ export async function GET(request: Request) {
     // Calculate moon phase and conditions
     const moonPhase = calculateMoonPhase();
     
-    // Calculate optimal observation window
-    const optimalWindow = calculateOptimalWindow(coords.lat, coords.lng);
+    // Calculate optimal observation window; none where the sky never gets dark
+    const hasDarkWindow = getObservingTimes(coords.lat, coords.lng).length > 0;
+    const optimalWindow = hasDarkWindow ? calculateOptimalWindow(coords.lat, coords.lng) : null;
     
     // Get sun/moon times
     const sunMoonTimes = calculateSunMoonTimes(coords.lat, coords.lng);
@@ -148,25 +150,29 @@ export async function GET(request: Request) {
     // Generate recommendations
     const recommendations: PlannerPayload["recommendations"] = [];
     
+    const goodSeeing = skyQuality?.seeing === "good" || skyQuality?.seeing === "excellent";
+    const deepSkyOk = goodSeeing && moonPhase.illumination < 50;
+
     // Moon observation recommendation
-    if (moonPhase.illumination > 20) {
+    if (hasDarkWindow && moonPhase.illumination > 20) {
       recommendations.push({
         priority: "high",
         title: `Observe the ${moonPhase.name}`,
         description: `${Math.round(moonPhase.illumination)}% illuminated. Great for lunar features.`,
         timing: "After sunset"
       });
-    } else {
+    } else if (hasDarkWindow && deepSkyOk && (skyQuality?.cloudCover ?? 100) <= 55) {
       recommendations.push({
         priority: "high",
         title: "Dark sky advantage",
         description: "Low moonlight - perfect for deep-sky objects and galaxies.",
-        timing: "All night"
+        timing: "All night",
+        category: "deep-sky"
       });
     }
     
     // Meteor shower recommendation
-    if (activeShowers.length > 0) {
+    if (hasDarkWindow && activeShowers.length > 0) {
       const shower = activeShowers[0];
       recommendations.push({
         priority: "medium",
@@ -198,8 +204,7 @@ export async function GET(request: Request) {
       });
     }
 
-    if (skyQuality) {
-      const goodSeeing = skyQuality.seeing === "good" || skyQuality.seeing === "excellent";
+    if (hasDarkWindow && skyQuality) {
       if (skyQuality.cloudCover > 55) {
         recommendations.push({
           priority: "medium",
@@ -207,23 +212,26 @@ export async function GET(request: Request) {
           description: `${skyQuality.cloudCover}% cloud cover. Prioritize brighter targets and lunar features.`,
           timing: "Check for short clear windows"
         });
-      } else if (goodSeeing && moonPhase.illumination < 50) {
+      } else if (deepSkyOk) {
         recommendations.push({
           priority: "high",
           title: "Weather supports deep-sky viewing",
           description: `${skyQuality.cloudCover}% clouds and ${skyQuality.seeing} seeing conditions right now.`,
-          timing: "Use optimal window"
+          timing: "Use optimal window",
+          category: "deep-sky"
         });
       }
     }
 
     const localDarkSkyScore = estimateDarkSkyScore(coords);
-    const overallQuality = calculateOverallQuality({
-      moonIllumination: moonPhase.illumination,
-      windowQuality: optimalWindow.quality,
-      darkSkyScore: localDarkSkyScore,
-      weatherQuality: skyQuality?.quality
-    });
+    const overallQuality = optimalWindow
+      ? calculateOverallQuality({
+          moonIllumination: moonPhase.illumination,
+          windowQuality: optimalWindow.quality,
+          darkSkyScore: localDarkSkyScore,
+          weatherQuality: skyQuality?.quality
+        })
+      : { score: 0, rating: "No dark window", description: "The sky does not get dark tonight." };
 
     const payload: PlannerPayload = {
       location: coords,
@@ -241,7 +249,7 @@ export async function GET(request: Request) {
         astronomicalDusk: sunMoonTimes.astronomicalDusk,
         astronomicalDawn: sunMoonTimes.astronomicalDawn
       },
-      optimalWindow: {
+      optimalWindow: optimalWindow && {
         start: optimalWindow.start,
         end: optimalWindow.end,
         quality: optimalWindow.quality,
@@ -317,6 +325,7 @@ function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
 async function fetchVisiblePlanets(coords: Coordinates): Promise<VisiblePlanet[]> {
   const targets = getDefaultTargets().filter((target) => target.type === "Planet");
   const times = getObservingTimes(coords.lat, coords.lng);
+  if (times.length === 0) return [];
   // Horizons labels are truncated to the minute, so allow one minute before "now".
   const windowStart = times[0].getTime() - 60 * 1000;
   const windowEnd = times[times.length - 1].getTime();

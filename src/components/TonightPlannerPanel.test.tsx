@@ -400,4 +400,11 @@ describe("TonightPlannerPanel", () => {
       expect(screen.getByText(/Weather quality n\/a/)).toBeInTheDocument();
     });
   });
+
+  it("says there is no dark window when the plan has none", async () => {
+    mockUseGeolocation.mockReturnValue({ status: "idle", lat: null, lng: null } as ReturnType<typeof useGeolocation>);
+    mockFetch.mockReturnValueOnce(mockJsonResponse({ ...mockPlannerData, optimalWindow: null }));
+    render(<TonightPlannerPanel />);
+    expect(await screen.findByText("No dark window tonight")).toBeInTheDocument();
+  });
 });

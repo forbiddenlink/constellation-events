@@ -54,4 +54,18 @@ describe("TonightLog", () => {
     await vi.waitFor(() => expect(mockFetch).toHaveBeenCalled());
   });
 
+  it("shows an honest empty state, not an error, when nothing is up", async () => {
+    mockFetch.mockReturnValueOnce(json({ ...live, highlights: [] }));
+    render(<TonightLog />);
+    expect(await screen.findByText("Nothing bright is up during tonight's dark hours.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Feed unavailable.")).not.toBeInTheDocument();
+    expect(screen.queryByText("Nothing else bright tonight.")).not.toBeInTheDocument();
+  });
+
+  it("says the sky does not get dark when there is no dark window", async () => {
+    mockFetch.mockReturnValueOnce(json({ ...live, highlights: [], darkWindow: false }));
+    render(<TonightLog />);
+    expect(await screen.findByText("The sky does not get dark tonight.")).toBeInTheDocument();
+  });
 });

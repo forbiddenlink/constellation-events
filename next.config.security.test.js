@@ -26,4 +26,12 @@ describe('next.config security settings', () => {
   it('gives the image optimizer no remote hosts', () => {
     expect(loadConfig().images?.remotePatterns ?? []).toEqual([])
   })
+
+  it('allows the city-search geocoding host in connect-src', async () => {
+    const [rule] = await loadConfig().headers()
+    const csp = rule.headers.find((header) => header.key === 'Content-Security-Policy').value
+    const connectSrc = csp.split('; ').find((part) => part.startsWith('connect-src'))
+
+    expect(connectSrc.split(' ')).toContain('https://geocoding-api.open-meteo.com')
+  })
 })

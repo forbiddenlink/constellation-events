@@ -75,4 +75,31 @@ describe("GET /api/sky/tonight", () => {
     expect(body.error).toBe("Horizons unavailable");
     expect(console.error).toHaveBeenCalled();
   });
+
+  it("reports no dark window, not daytime objects, in polar summer", async () => {
+    vi.setSystemTime(new Date("2026-06-21T11:00:00Z"));
+    mockTable.mockResolvedValue([point("2026-06-21T11:00:00.000Z", 30)]);
+
+    const response = await GET(new Request("http://localhost/api/sky/tonight?lat=69.65&lng=18.96"));
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body).toMatchObject({ highlights: [], darkWindow: false });
+    expect(body.source).not.toBe("mock");
+  });
+
+  it("uses local positions when no Horizons row falls inside a short dark window", async () => {
+    // Oulu: the only dark sample is 22:30 UTC, between the hourly rows.
+    vi.setSystemTime(new Date("2026-07-30T12:00:00Z"));
+    mockTable.mockResolvedValue([
+      point("2026-07-30T22:00:00.000Z", 20),
+      point("2026-07-30T23:00:00.000Z", 20),
+    ]);
+
+    const body = await (await GET(new Request("http://localhost/api/sky/tonight?lat=65.01&lng=25.47"))).json();
+
+    expect(body.source).toBe("astronomy-engine");
+    expect(body.highlights.length).toBeGreaterThan(0);
+    for (const item of body.highlights) expect(item.bestTime).toBe("2026-07-30T22:30:00.000Z");
+  });
 });

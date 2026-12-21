@@ -74,6 +74,19 @@ describe("GET /api/planner/tonight", () => {
     expect(await titles()).not.toContain(WEATHER_LINE);
   });
 
+  it("makes no deep-sky recommendation of any kind with poor seeing", async () => {
+    const deepSky = async () => {
+      const body = await (await GET(request())).json();
+      return body.recommendations.filter(
+        (r: { category?: string; title: string; description: string }) =>
+          r.category === "deep-sky" || /deep-sky|galax/i.test(`${r.title} ${r.description}`),
+      );
+    };
+    expect((await deepSky()).map((r: { category?: string }) => r.category)).toEqual(["deep-sky", "deep-sky"]);
+    sky("poor");
+    expect(await deepSky()).toEqual([]);
+  });
+
   it("does not recommend deep-sky viewing under a bright moon", async () => {
     moon(93);
     expect(await titles()).not.toContain(WEATHER_LINE);
@@ -118,4 +131,17 @@ describe("GET /api/planner/tonight", () => {
     expect(iss).toMatchObject({ timing: "5 min pass", startsAt: "2026-12-22T02:00:00.000Z" });
   });
 
+  it("reports no dark window and no targets in polar summer", async () => {
+    vi.setSystemTime(new Date("2026-06-21T11:00:00Z"));
+
+    const response = await GET(new Request("http://localhost/api/planner/tonight?lat=69.65&lng=18.96"));
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.optimalWindow).toBeNull();
+    expect(body.visiblePlanets).toEqual([]);
+    expect(body.recommendations).toEqual([]);
+    expect(body.overallQuality).toMatchObject({ score: 0, rating: "No dark window" });
+    expect(fetchObserverTable).not.toHaveBeenCalled();
+  });
 });

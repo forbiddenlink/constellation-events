@@ -16,7 +16,7 @@ type PlannerResponse = {
     end: string;
     duration: number;
     quality: number;
-  };
+  } | null;
   weather: {
     cloudCover: number;
     seeing: string;
@@ -110,11 +110,17 @@ export default function TonightPlannerPanel() {
         <div className="plan-row">
           <dt>Optimal window</dt>
           <dd>
-            <span>
-              <LocalTime iso={data.optimalWindow.start} format={formatTime} /> to{" "}
-              <LocalTime iso={data.optimalWindow.end} format={formatTime} />
-            </span>
-            <span className="plan-sub">{data.optimalWindow.duration}h duration</span>
+            {data.optimalWindow ? (
+              <>
+                <span>
+                  <LocalTime iso={data.optimalWindow.start} format={formatTime} /> to{" "}
+                  <LocalTime iso={data.optimalWindow.end} format={formatTime} />
+                </span>
+                <span className="plan-sub">{data.optimalWindow.duration}h duration</span>
+              </>
+            ) : (
+              <span>No dark window tonight</span>
+            )}
           </dd>
         </div>
         <div className="plan-row">

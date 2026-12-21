@@ -11,22 +11,21 @@ const fallbackLocation = { lat: 36.1147, lng: -115.1728 };
 
 type TableMap = Map<string, HorizonsPoint[]>;
 
+function isInWindow(point: HorizonsPoint, times: Date[]) {
+  if (!point.timeISO) return true;
+  const time = Date.parse(point.timeISO);
+  // Horizons steps hourly from the request minute, so allow a minute of slack.
+  return time >= times[0].getTime() - 60_000 && time <= times[times.length - 1].getTime();
+}
+
 function buildHighlightsFromHorizons(
   targets: ReturnType<typeof getDefaultTargets>,
   tables: TableMap,
   times: Date[]
 ) {
   const highlights: TonightObject[] = [];
-  // Horizons steps hourly from the request minute, so allow a minute of slack.
-  const from = times[0].getTime() - 60_000;
-  const to = times[times.length - 1].getTime();
-
   targets.forEach((target) => {
-    const points = (tables.get(target.id) ?? []).filter((point) => {
-      if (!point.timeISO) return true;
-      const time = Date.parse(point.timeISO);
-      return time >= from && time <= to;
-    });
+    const points = (tables.get(target.id) ?? []).filter((point) => isInWindow(point, times));
     if (!points.length) return;
 
     const best = points.reduce((max, point) => (point.elevation > max.elevation ? point : max), points[0]);
@@ -112,6 +111,15 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const coords = parseCoordinates(searchParams.get("lat"), searchParams.get("lng")) ?? fallbackLocation;
   const times = getObservingTimes(coords.lat, coords.lng);
+  if (times.length === 0) {
+    // The sky never gets dark, so there is nothing to list.
+    return NextResponse.json({
+      highlights: [],
+      darkWindow: false,
+      source: "astronomy-engine",
+      generatedAt: new Date().toISOString(),
+    });
+  }
 
   try {
     const targets = getDefaultTargets();
@@ -122,8 +130,8 @@ export async function GET(request: Request) {
     const tableMap: TableMap = new Map(tables);
     const highlights = buildHighlightsFromHorizons(targets, tableMap, times);
 
-    // An empty list with data means nothing is up, which is a real answer.
-    if (tables.some(([, points]) => points.length > 0)) {
+    // An empty list with data in the window means nothing is up, which is a real answer.
+    if (tables.some(([, points]) => points.some((point) => isInWindow(point, times)))) {
       return NextResponse.json({
         highlights,
         source: "JPL Horizons",
@@ -131,17 +139,20 @@ export async function GET(request: Request) {
       });
     }
 
-    // Horizons returned no data - use celestial-engine
+    // Horizons returned no data, or a short window fell between its hourly
+    // rows - use celestial-engine
+    const hasData = tables.some(([, points]) => points.length > 0);
     const celestialHighlights = buildHighlightsFromCelestialEngine(
       coords.lat,
       coords.lng,
       times
     );
 
+    // With Horizons data in hand, an empty computation is a real answer too.
+    const computed = hasData || celestialHighlights.length > 0;
     return NextResponse.json({
-      highlights:
-        celestialHighlights.length > 0 ? celestialHighlights : tonightHighlights,
-      source: celestialHighlights.length > 0 ? "astronomy-engine" : "mock",
+      highlights: computed ? celestialHighlights : tonightHighlights,
+      source: computed ? "astronomy-engine" : "mock",
       generatedAt: new Date().toISOString(),
     });
   } catch (error) {

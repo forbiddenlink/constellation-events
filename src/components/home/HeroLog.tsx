@@ -15,7 +15,7 @@ type GeocodingResult = {
 type PlannerSummary = {
   overallQuality: { score: number; rating: string };
   visiblePlanets: { name: string }[];
-  optimalWindow: { start: string; end: string };
+  optimalWindow: { start: string; end: string } | null;
   localDarkSkyScore: number | null;
 };
 
@@ -267,7 +267,8 @@ export default function HeroLog() {
             <span className="field-label">Go?</span>
             <span className="mono">
               {sky.verdict ? `Tonight: ${sky.verdict}` : "Tonight"}
-              {summary ? `${sky.verdict ? ", " : ": "}best ${formatTime(summary.optimalWindow.start)} to ${formatTime(summary.optimalWindow.end)}` : ""}
+              {summary?.optimalWindow ? `${sky.verdict ? ", " : ": "}best ${formatTime(summary.optimalWindow.start)} to ${formatTime(summary.optimalWindow.end)}` : ""}
+              {summary && !summary.optimalWindow ? `${sky.verdict ? ", " : ": "}no dark window` : ""}
             </span>
           </div>
         )}

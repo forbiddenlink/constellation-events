@@ -10,6 +10,7 @@ type TonightResponse = {
   highlights: TonightObject[];
   generatedAt: string;
   source?: string;
+  darkWindow?: boolean;
 };
 
 const ENTRY_COUNT = 5;
@@ -83,10 +84,11 @@ export default function TonightLog() {
   }, [geo.status, geo.lat, geo.lng, attempt]);
 
   // The API answers with the mock rows (source "mock") when it has nothing real.
-  const live = data !== null && data.highlights.length > 0 && data.source !== "mock";
+  const live = data !== null && data.source !== "mock";
   const unavailable = !live && (failed || data !== null);
   const sample = !live && !unavailable;
   const items = (live ? data.highlights : sample ? tonightHighlights : []).slice(0, ENTRY_COUNT);
+  const empty = live && items.length === 0;
   const short = live && items.length < ENTRY_COUNT;
   const rows = items.length + (short || unavailable ? 1 : 0);
 
@@ -169,7 +171,13 @@ export default function TonightLog() {
                     -
                   </span>
                   <div>
-                    <div className="entry-line">Nothing else bright tonight.</div>
+                    <div className="entry-line">
+                      {!empty
+                        ? "Nothing else bright tonight."
+                        : data.darkWindow === false
+                          ? "The sky does not get dark tonight."
+                          : "Nothing bright is up during tonight's dark hours."}
+                    </div>
                   </div>
                 </li>
               )}

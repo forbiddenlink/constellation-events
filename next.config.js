@@ -61,7 +61,7 @@ const nextConfig = {
               "style-src 'self' 'unsafe-inline'; " +
               `img-src 'self' data: blob: https://images.unsplash.com https://upload.wikimedia.org https://grainy-gradients.vercel.app https://apod.nasa.gov https://*.nasa.gov${marketplaceImageCspHost}${tileCspHosts}; ` +
               "font-src 'self' https://fonts.gstatic.com; " +
-              `connect-src 'self' https://api.open-meteo.com https://api.n2yo.com https://api.nasa.gov https://api.mapbox.com https://events.mapbox.com https://*.tiles.mapbox.com https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://*.ingest.de.sentry.io${tileCspHosts}${getMarketplaceImageCspHost(process.env.R2_ENDPOINT)}; ` +
+              `connect-src 'self' https://api.open-meteo.com https://geocoding-api.open-meteo.com https://api.n2yo.com https://api.nasa.gov https://api.mapbox.com https://events.mapbox.com https://*.tiles.mapbox.com https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://*.ingest.de.sentry.io${tileCspHosts}${getMarketplaceImageCspHost(process.env.R2_ENDPOINT)}; ` +
               "frame-src 'self' https://www.youtube.com https://youtube.com https://player.vimeo.com; " +
               "frame-ancestors 'none'; " +
               "base-uri 'self'; " +

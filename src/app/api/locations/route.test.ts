@@ -48,4 +48,17 @@ describe("GET /api/locations", () => {
     expect(res.status).toBe(500);
     expect((await res.json()).error).toBe("Failed to fetch locations");
   });
+
+  it("does not score a distant nearest site with the requester's weather", async () => {
+    const score = async (quality: number) => {
+      vi.mocked(fetchSkyQuality).mockResolvedValue({ quality } as never);
+      return (await (await call("?lat=51.5&lng=-0.12")).json()).nearest.darkSkyScore;
+    };
+    expect(await score(100)).toBe(await score(0));
+  });
+
+  it("clamps a zero maxDistance or limit to the minimum", async () => {
+    expect((await (await call("?limit=0")).json()).locations).toHaveLength(1);
+    expect((await (await call("?maxDistance=0")).json()).locations).toEqual([]);
+  });
 });

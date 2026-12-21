@@ -9,7 +9,7 @@ const DARK_SUN_ALTITUDE = -6;
 /**
  * Sample instants for the night being planned: from now if it is already dark,
  * otherwise from the next dusk, until dawn. Where the sun never gets low enough
- * (polar day) the only sample is now.
+ * (polar day) there are no samples.
  */
 export function getObservingTimes(lat: number, lng: number, now: Date = new Date()): Date[] {
   const isDark = (time: Date) =>
@@ -25,10 +25,10 @@ export function getObservingTimes(lat: number, lng: number, now: Date = new Date
     step += 1;
   }
 
-  return times.length > 0 ? times : [now];
+  return times;
 }
 
-/** Highest position a body reaches across the sampled instants. */
+/** Highest position a body reaches across the sampled instants (at least one). */
 export function peakDuring(body: Astronomy.Body, lat: number, lng: number, times: Date[]) {
   return times
     .map((time) => ({ time, altitude: getBodyPosition(body, lat, lng, time).altitude }))
