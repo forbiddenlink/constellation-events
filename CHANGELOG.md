@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.4.0](https://github.com/forbiddenlink/constellation-events/compare/v1.3.0...v1.4.0) (2026-12-22)
+
+
+### Features
+
+* **auth:** password reset, email verification, privacy and Trigger.dev cleanup ([#184](https://github.com/forbiddenlink/constellation-events/issues/184)) ([7366dd9](https://github.com/forbiddenlink/constellation-events/commit/7366dd9ea62b543226aa884e8380a5746c3352aa))
+* **contact:** working contact form via Resend, auth on the new domain ([#183](https://github.com/forbiddenlink/constellation-events/issues/183)) ([2c7d505](https://github.com/forbiddenlink/constellation-events/commit/2c7d50577d464b137404ad5e82bab3b1f9d089fe))
+* email sky alerts for aurora and ISS passes ([#186](https://github.com/forbiddenlink/constellation-events/issues/186)) ([3d1bf5e](https://github.com/forbiddenlink/constellation-events/commit/3d1bf5ea9aa1f5ddbff2d9db1ca9953bbf893851))
+* **marketplace:** Postgres store, shared rate limit, seller and admin management ([#181](https://github.com/forbiddenlink/constellation-events/issues/181)) ([52bb045](https://github.com/forbiddenlink/constellation-events/commit/52bb045032c0016f4d1127c614cea8604da49e63))
+
+
+### Bug Fixes
+
+* audit fixes for security, data honesty, UI states and copy ([#179](https://github.com/forbiddenlink/constellation-events/issues/179)) ([4e4c1d6](https://github.com/forbiddenlink/constellation-events/commit/4e4c1d643938de01036f29ebb343f0adafbb1b3d))
+* **db:** pin sslmode=verify-full on the shared pool ([#185](https://github.com/forbiddenlink/constellation-events/issues/185)) ([708eabe](https://github.com/forbiddenlink/constellation-events/commit/708eabe33419da8fd4199784cbf1a8c0e635c9e1))
+* **deps:** bump next to 16.5.3 (Dec 15 security release) ([#182](https://github.com/forbiddenlink/constellation-events/issues/182)) ([e56c91e](https://github.com/forbiddenlink/constellation-events/commit/e56c91e0d67f5dc9c4904d9a4539115500f284ed))
+* **sentry:** stop the event scrubber recursing on circular objects ([#188](https://github.com/forbiddenlink/constellation-events/issues/188)) ([80230c0](https://github.com/forbiddenlink/constellation-events/commit/80230c0acf6706ea5c850ac85463940e4781739e))
+
 ## [1.3.0](https://github.com/forbiddenlink/constellation-events/compare/v1.2.9...v1.3.0) (2026-12-16)
 
 
