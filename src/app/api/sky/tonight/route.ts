@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/nextjs";
 import { NextResponse } from "next/server";
 import { tonightHighlights, type TonightObject } from "@/lib/mock";
 import { parseCoordinates } from "@/lib/geo";
@@ -157,6 +158,7 @@ export async function GET(request: Request) {
     });
   } catch (error) {
     console.error("sky/tonight: Horizons unavailable", error);
+    Sentry.captureException(error);
     // Use celestial-engine for real calculations when Horizons is unavailable
     const celestialHighlights = buildHighlightsFromCelestialEngine(
       coords.lat,

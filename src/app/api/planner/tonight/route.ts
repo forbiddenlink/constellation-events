@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/nextjs";
 import { NextResponse } from "next/server";
 import { parseCoordinates } from "@/lib/geo";
 import type { Coordinates } from "@/lib/geo";
@@ -289,6 +290,7 @@ export async function GET(request: Request) {
     return NextResponse.json(payload);
   } catch (error) {
     console.error("planner/tonight failed", error);
+    Sentry.captureException(error);
     return NextResponse.json(
       {
         error: "Failed to generate tonight plan",
@@ -355,6 +357,7 @@ async function fetchVisiblePlanets(coords: Coordinates): Promise<VisiblePlanet[]
         return toVisiblePlanet(target, best.elevation, best.timeISO!);
       } catch (error) {
         console.error(`planner/tonight: Horizons failed for ${target.name}`, error);
+        Sentry.captureException(error);
         return computeVisiblePlanet(target, coords);
       }
     })

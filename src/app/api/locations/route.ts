@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/nextjs";
 import { NextResponse } from "next/server";
 import { clamp } from "@/lib/geo";
 import { parseCoordinates } from "@/lib/geo";
@@ -103,6 +104,7 @@ export async function GET(request: Request) {
     });
   } catch (error) {
     console.error("[api/locations] Error:", error);
+    Sentry.captureException(error);
     return NextResponse.json(
       {
         error: "Failed to fetch locations",

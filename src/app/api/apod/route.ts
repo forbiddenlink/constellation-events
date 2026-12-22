@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/nextjs";
 import { NextRequest, NextResponse } from "next/server";
 import { getAPOD } from "@/lib/nasa";
 import { checkRateLimit, getClientIp, RATE_LIMITS } from "@/lib/rate-limit";
@@ -54,6 +55,7 @@ export async function GET(request: NextRequest) {
     });
   } catch (error) {
     console.error("[api/apod] Error:", error);
+    Sentry.captureException(error);
     return NextResponse.json(
       { error: "Failed to fetch APOD" },
       { status: 500 }

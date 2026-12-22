@@ -8,7 +8,4 @@ Sentry.init({
   beforeSend: scrubSentryEvent,
   beforeSendTransaction: scrubSentryEvent,
   beforeBreadcrumb: scrubSentryEvent,
-  // Routes that catch a failure and serve fallback data only log it. Report those
-  // logs, or an outage behind a fallback stays invisible.
-  integrations: [Sentry.captureConsoleIntegration({ levels: ["error"] })],
 });
