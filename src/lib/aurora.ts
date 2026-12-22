@@ -113,13 +113,13 @@ export async function fetchAuroraForecast(lat: number): Promise<AuroraForecast> 
 
     // Parse current Kp
     // Format: [["time_tag","Kp","observed","noaa_scale"], ["2024-01-01 00:00:00","2.67","observed","0"], ...]
-    const currentData = await currentResponse.json() as string[][];
+    const currentData: unknown = await currentResponse.json();
     const latestKp = parseCurrentKp(currentData);
 
     // Parse forecast
     let forecast: KpForecast[] = [];
     if (forecastResponse.ok) {
-      const forecastData = await forecastResponse.json() as string[][];
+      const forecastData: unknown = await forecastResponse.json();
       forecast = parseForecast(forecastData);
     }
 
@@ -144,25 +144,53 @@ export async function fetchAuroraForecast(lat: number): Promise<AuroraForecast> 
   }
 }
 
-function parseCurrentKp(data: string[][]): number {
-  // Skip header row, get most recent entry
-  if (data.length < 2) return 2;
+type KpRow = { time: string; kp: number; observed: string };
 
-  const latest = data[data.length - 1];
-  const kpValue = parseFloat(latest[1]);
-
-  return isNaN(kpValue) ? 2 : Math.round(kpValue * 10) / 10;
+/**
+ * NOAA SWPC serves Kp rows as objects ({ time_tag, Kp | kp, observed }).
+ * Older responses were arrays with a header row; both are accepted.
+ */
+function parseKpRows(data: unknown): KpRow[] {
+  if (!Array.isArray(data)) return [];
+  const rows: KpRow[] = [];
+  for (const row of data) {
+    let time: unknown;
+    let kp: unknown;
+    let observed: unknown;
+    if (Array.isArray(row)) {
+      [time, kp, observed] = row;
+    } else if (row && typeof row === "object") {
+      const record = row as Record<string, unknown>;
+      time = record.time_tag;
+      kp = record.Kp ?? record.kp;
+      observed = record.observed;
+    }
+    const value = typeof kp === "number" ? kp : Number.parseFloat(String(kp));
+    if (typeof time === "string" && Number.isFinite(value)) {
+      rows.push({ time, kp: value, observed: typeof observed === "string" ? observed : "" });
+    }
+  }
+  return rows;
 }
 
-function parseForecast(data: string[][]): KpForecast[] {
-  // Format: [["time_tag","Kp","observed","noaa_scale"], ...]
-  if (data.length < 2) return [];
+function parseCurrentKp(data: unknown): number {
+  const rows = parseKpRows(data);
+  if (rows.length === 0) throw new Error("NOAA Kp current feed had no readable rows");
+  return Math.round(rows[rows.length - 1].kp * 10) / 10;
+}
 
-  return data.slice(1, 13).map(row => ({ // Next 12 periods (3 days at 3-hour intervals)
-    time: row[0],
-    kp: parseFloat(row[1]) || 2,
-    observed: row[2] === "observed"
-  }));
+const THREE_HOURS = 3 * 60 * 60 * 1000;
+
+function parseForecast(data: unknown): KpForecast[] {
+  const cutoff = Date.now() - THREE_HOURS;
+  return parseKpRows(data)
+    .filter((row) => {
+      // NOAA time tags are UTC without a zone suffix.
+      const time = Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(row.time) ? row.time : `${row.time.replace(" ", "T")}Z`);
+      return Number.isNaN(time) || time >= cutoff;
+    })
+    .slice(0, 12) // Next 12 periods (3 days at 3-hour intervals)
+    .map((row) => ({ time: row.time, kp: row.kp, observed: row.observed === "observed" }));
 }
 
 function buildEstimatedForecast(lat: number): AuroraForecast {

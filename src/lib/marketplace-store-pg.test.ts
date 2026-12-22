@@ -115,9 +115,6 @@ describe.skipIf(!url)("marketplace routes on Postgres (create, review, edit, app
     process.env.MARKETPLACE_ADMIN_USER_IDS = adminId
     const { mockMarketplaceSession } = await import('@/test/mock-marketplace-session')
     mockMarketplaceSession(id ? { id } : null)
-    vi.doMock('@/trigger/ingest-events', () => ({
-      ingestEventsForListing: { trigger: vi.fn().mockResolvedValue(undefined) },
-    }))
     return {
       list: await import('@/app/api/marketplace/route'),
       item: await import('@/app/api/marketplace/[id]/route'),

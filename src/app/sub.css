@@ -613,6 +613,10 @@ html:not(.night-vision) .home-root.sub-root {
   font-size: 13px;
   letter-spacing: 0.14em;
 }
+.sub-root .plan-alerts,
+.sub-root .plan-alerts .plan-sub {
+  color: var(--cream);
+}
 .sub-root .plan-tips {
   margin: 0;
   padding: 0;

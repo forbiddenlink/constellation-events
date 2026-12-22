@@ -35,10 +35,14 @@ vi.mock("@/components/ListingCard", () => ({
 // seller form opt in with mockUseSession.mockReturnValue(...).
 type MockSessionData = { user: { id: string; email: string } } | null;
 const mockUseSession = vi.fn<() => { data: MockSessionData }>(() => ({ data: null }));
+const authMocks = vi.hoisted(() => ({
+  signInEmail: vi.fn(),
+  signUpEmail: vi.fn(),
+}));
 vi.mock("@/lib/auth-client", () => ({
   useSession: () => mockUseSession(),
-  signIn: { email: vi.fn().mockResolvedValue({ error: null }) },
-  signUp: { email: vi.fn().mockResolvedValue({ error: null }) },
+  signIn: { email: authMocks.signInEmail },
+  signUp: { email: authMocks.signUpEmail },
   signOut: vi.fn()
 }));
 
@@ -98,6 +102,8 @@ describe("MarketplaceBrowser", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockUseSession.mockReturnValue({ data: null });
+    authMocks.signInEmail.mockResolvedValue({ data: {}, error: null });
+    authMocks.signUpEmail.mockResolvedValue({ data: { token: "t" }, error: null });
     // Clear localStorage data
     Object.keys(localStorageData).forEach(key => delete localStorageData[key]);
   });
@@ -171,6 +177,44 @@ describe("MarketplaceBrowser", () => {
     expect(screen.queryByText(/Create a new listing/)).not.toBeInTheDocument();
   });
 
+  it("links to password reset from the sign-in form", async () => {
+    mockFetch.mockImplementation(() => mockJsonResponse(mockMarketplaceData));
+
+    render(<MarketplaceBrowser />);
+
+    const link = await screen.findByRole("link", { name: /forgot password/i }, { timeout: TIMEOUT });
+    expect(link).toHaveAttribute("href", "/reset-password");
+  });
+
+  it("asks a new account to confirm its email when sign-up returns no session", async () => {
+    mockFetch.mockImplementation(() => mockJsonResponse(mockMarketplaceData));
+    authMocks.signUpEmail.mockResolvedValueOnce({ data: { token: null, user: { id: "u1" } }, error: null });
+
+    render(<MarketplaceBrowser />);
+    fireEvent.click(await screen.findByRole("button", { name: "Create account" }, { timeout: TIMEOUT }));
+    fireEvent.change(screen.getByPlaceholderText("Name"), { target: { value: "Ada" } });
+    fireEvent.change(screen.getByPlaceholderText("Email"), { target: { value: "ada@example.com" } });
+    fireEvent.change(screen.getByPlaceholderText("Password"), { target: { value: "correct-horse-9" } });
+    fireEvent.submit(screen.getByPlaceholderText("Email").closest("form")!);
+
+    expect(await screen.findByText(/confirm your email/i)).toBeInTheDocument();
+  });
+
+  it("explains an unverified email on sign-in", async () => {
+    mockFetch.mockImplementation(() => mockJsonResponse(mockMarketplaceData));
+    authMocks.signInEmail.mockResolvedValueOnce({
+      data: null,
+      error: { status: 403, code: "EMAIL_NOT_VERIFIED", message: "Email not verified" },
+    });
+
+    render(<MarketplaceBrowser />);
+    fireEvent.change(await screen.findByPlaceholderText("Email", {}, { timeout: TIMEOUT }), { target: { value: "ada@example.com" } });
+    fireEvent.change(screen.getByPlaceholderText("Password"), { target: { value: "correct-horse-9" } });
+    fireEvent.submit(screen.getByPlaceholderText("Email").closest("form")!);
+
+    expect(await screen.findByText(/sent you a new confirmation link/i)).toBeInTheDocument();
+  });
+
   it("toggles seller form visibility once signed in", async () => {
     mockUseSession.mockReturnValue({ data: { user: { id: "user-1", email: "seller@example.com" } } });
     mockFetch.mockImplementation(() => mockJsonResponse(mockMarketplaceData));
@@ -229,15 +273,17 @@ describe("MarketplaceBrowser", () => {
     }, { timeout: TIMEOUT });
   });
 
-  it("shows contact seller button for selected listing", async () => {
+  it("links the selected listing to the contact form with the listing in the subject", async () => {
     mockFetch.mockImplementation(() => mockJsonResponse(mockMarketplaceData));
 
     render(<MarketplaceBrowser />);
 
     await waitFor(() => {
-      const buttons = screen.getAllByText("Email the site about this listing");
-      expect(buttons.length).toBeGreaterThanOrEqual(1);
+      const links = screen.getAllByRole("link", { name: "Ask about this listing" });
+      expect(links.length).toBeGreaterThanOrEqual(1);
+      expect(links[0].getAttribute("href")).toMatch(/^\/contact\?subject=/);
     }, { timeout: TIMEOUT });
+    expect(document.querySelector('a[href^="mailto:"]')).toBeNull();
   });
 
   it("handles fetch error gracefully", async () => {

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import PlannerDate from "@/components/PlannerDate";
 import PlannerLocationSearch from "@/components/PlannerLocationSearch";
+import SkyAlertsPanel from "@/components/SkyAlertsPanel";
 import TonightPlannerPanel from "@/components/TonightPlannerPanel";
 
 export const metadata: Metadata = {
@@ -35,6 +36,7 @@ export default function PlannerPage() {
       </section>
 
       <div className="plan-extras">
+        <SkyAlertsPanel />
         <section aria-labelledby="tips-h">
           <h2 id="tips-h" className="plan-h2">General tips</h2>
           <ul className="plan-tips">

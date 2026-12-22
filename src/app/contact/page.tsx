@@ -12,7 +12,13 @@ export const metadata: Metadata = {
   }
 };
 
-export default function ContactPage() {
+export default async function ContactPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ subject?: string | string[] }>;
+}) {
+  const { subject } = await searchParams;
+  const defaultSubject = typeof subject === "string" ? subject.slice(0, 150) : "";
   return (
     <div className="space-y-10">
       <SectionHeading
@@ -22,39 +28,9 @@ export default function ContactPage() {
         as="h1"
       />
 
-      <ContactForm />
+      <ContactForm defaultSubject={defaultSubject} />
 
       <section className="about-section">
-        <ul className="about-list contact-list">
-          <li>
-            <h2>General Inquiries</h2>
-            <p>
-              For questions about Constellation, feature requests, or general feedback:{" "}
-              <a href="mailto:hello@constellation.app" className="text-aurora hover:underline">
-                hello@constellation.app
-              </a>
-            </p>
-          </li>
-          <li>
-            <h2>Privacy &amp; Data</h2>
-            <p>
-              For privacy inquiries or data access requests:{" "}
-              <a href="mailto:privacy@constellation.app" className="text-aurora hover:underline">
-                privacy@constellation.app
-              </a>
-            </p>
-          </li>
-          <li>
-            <h2>Marketplace Support</h2>
-            <p>
-              Questions about telescope listings:{" "}
-              <a href="mailto:marketplace@constellation.app" className="text-aurora hover:underline">
-                marketplace@constellation.app
-              </a>
-            </p>
-          </li>
-        </ul>
-
         <ul className="about-list contact-list">
           <li>
             <h3 className="eyebrow">Response Time</h3>
