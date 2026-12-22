@@ -5,6 +5,8 @@
  * https://api.nasa.gov/
  */
 
+import * as Sentry from "@sentry/nextjs";
+
 const NASA_API_BASE = "https://api.nasa.gov";
 const NASA_API_KEY = process.env.NASA_API_KEY || "DEMO_KEY";
 
@@ -90,6 +92,7 @@ export async function getAPOD(date?: string): Promise<APODData> {
     return apodData;
   } catch (error) {
     console.error("[nasa] Failed to fetch APOD:", error);
+    Sentry.captureException(error);
 
     // Return fallback data
     return getFallbackAPOD();

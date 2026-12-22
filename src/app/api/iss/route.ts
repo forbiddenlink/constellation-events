@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/nextjs";
 import { NextResponse } from "next/server";
 import { parseCoordinates } from "@/lib/geo";
 import { config } from "@/lib/config";
@@ -70,6 +71,7 @@ export async function GET(request: Request) {
     });
   } catch (error) {
     console.error("[api/iss] Error:", error);
+    Sentry.captureException(error);
     return NextResponse.json(
       {
         error: "Failed to fetch ISS data",

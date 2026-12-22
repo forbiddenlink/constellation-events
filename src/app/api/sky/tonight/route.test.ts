@@ -5,6 +5,9 @@ vi.mock("@/lib/horizons", async (importOriginal) => ({
   fetchObserverTable: vi.fn(),
 }));
 
+vi.mock("@sentry/nextjs", () => ({ captureException: vi.fn() }));
+
+import * as Sentry from "@sentry/nextjs";
 import * as Astronomy from "astronomy-engine";
 import { fetchObserverTable, type HorizonsPoint } from "@/lib/horizons";
 import { getBodyPosition } from "@/lib/celestial-engine";
@@ -48,6 +51,15 @@ describe("GET /api/sky/tonight", () => {
 
     expect(body.highlights.map((h: { id: string }) => h.id)).toEqual(["saturn"]);
     expect(body.highlights[0].bestTime).toBe("2026-12-22T05:00:00.000Z");
+  });
+
+  it("reports the outage to Sentry when it serves fallback data", async () => {
+    const outage = new Error("Horizons request failed: 503");
+    mockTable.mockRejectedValue(outage);
+
+    expect((await GET(request())).status).toBe(200);
+
+    expect(Sentry.captureException).toHaveBeenCalledWith(outage);
   });
 
   it("evaluates the fallback at the observing time, not at the request time", async () => {
