@@ -119,6 +119,29 @@ function parseObserverCsv(lines: string[]): HorizonsPoint[] {
     .filter((point): point is HorizonsPoint => Boolean(point));
 }
 
+// JPL answers 503 to requests that overlap, so they wait their turn here.
+let lastRequest: Promise<unknown> = Promise.resolve();
+
+function requestHorizons(url: string): Promise<{ result?: string }> {
+  // JPL can be slow. The limit includes the wait, so one hung request cannot
+  // hold up the queue for longer than this.
+  const signal = AbortSignal.timeout(15000);
+  const request = lastRequest.then(async () => {
+    signal.throwIfAborted();
+    const response = await fetch(url, { signal, next: { revalidate: 3600 } });
+    if (!response.ok) {
+      throw new Error(`Horizons request failed: ${response.status}`);
+    }
+    const payload = (await response.json()) as { result?: string; error?: string };
+    if (payload.error) {
+      throw new Error(payload.error);
+    }
+    return payload;
+  });
+  lastRequest = request.catch(() => {});
+  return request;
+}
+
 export async function fetchObserverTable(target: HorizonsTarget, coords: Coordinates, windowHours = 8) {
   const start = new Date();
   const stop = new Date(start.getTime() + windowHours * 60 * 60 * 1000);
@@ -129,17 +152,7 @@ export async function fetchObserverTable(target: HorizonsTarget, coords: Coordin
     return parseObserverCsv(extractCsvLines(cached));
   }
 
-  const response = await fetch(url, {
-    signal: AbortSignal.timeout(15000), // JPL Horizons can be slow
-    next: { revalidate: 3600 }
-  });
-  if (!response.ok) {
-    throw new Error(`Horizons request failed: ${response.status}`);
-  }
-  const payload = (await response.json()) as { result?: string; error?: string };
-  if (payload.error) {
-    throw new Error(payload.error);
-  }
+  const payload = await requestHorizons(url);
   const result = payload.result ?? "";
   setCache(url, result, 60 * 60 * 1000);
   return parseObserverCsv(extractCsvLines(result));

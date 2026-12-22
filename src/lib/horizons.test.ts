@@ -1,5 +1,5 @@
-import { describe, it, expect } from "vitest";
-import { parseHorizonsTimeLabel } from "./horizons";
+import { afterEach, describe, it, expect, vi } from "vitest";
+import { fetchObserverTable, getDefaultTargets, parseHorizonsTimeLabel } from "./horizons";
 
 describe("parseHorizonsTimeLabel", () => {
   it("converts a JPL Horizons UT label into an unambiguous ISO UTC string", () => {
@@ -24,5 +24,37 @@ describe("parseHorizonsTimeLabel", () => {
     expect(parseHorizonsTimeLabel("")).toBeNull();
     expect(parseHorizonsTimeLabel("not a date")).toBeNull();
     expect(parseHorizonsTimeLabel("2026-13-27 16:57")).toBeNull();
+  });
+});
+
+describe("fetchObserverTable", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("sends one request at a time and keeps going after a failure", async () => {
+    let active = 0;
+    let maxActive = 0;
+    let calls = 0;
+    vi.stubGlobal("fetch", async () => {
+      const call = ++calls;
+      maxActive = Math.max(maxActive, ++active);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      active--;
+      return call === 2 ? new Response("", { status: 503 }) : Response.json({ result: "" });
+    });
+
+    const results = await Promise.allSettled(
+      getDefaultTargets().map((target) => fetchObserverTable(target, { lat: 12.5, lng: 34.5 }))
+    );
+
+    expect(maxActive).toBe(1);
+    expect(results.map((result) => result.status)).toEqual([
+      "fulfilled",
+      "rejected",
+      "fulfilled",
+      "fulfilled",
+      "fulfilled",
+    ]);
   });
 });
