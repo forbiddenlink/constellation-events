@@ -17,8 +17,11 @@ export type AuroraReading = {
 
 export type SkyAlertRunDeps = {
   listActive: () => Promise<SkyAlertSubscription[]>
-  markAuroraSent: (userId: string, at: Date) => Promise<void>
-  markIssSent: (userId: string, passAt: Date) => Promise<void>
+  /** Records the send before it happens; false when another run or an unsubscribe got there first. */
+  claimAurora: (subscription: SkyAlertSubscription, at: Date) => Promise<boolean>
+  releaseAurora: (subscription: SkyAlertSubscription, at: Date) => Promise<void>
+  claimIss: (subscription: SkyAlertSubscription, passAt: Date) => Promise<boolean>
+  releaseIss: (subscription: SkyAlertSubscription, passAt: Date) => Promise<void>
   auroraAt: (lat: number) => Promise<AuroraReading>
   issPassesAt: (lat: number, lng: number) => Promise<ISSPass[]>
   isDarkAt: (lat: number, lng: number, time: Date) => boolean
@@ -37,9 +40,10 @@ export type SkyAlertRunResult = {
 }
 
 /**
- * One pass over every active subscription. A send is recorded only after
- * Resend accepts it, so a failed send is retried on the next hourly run.
- * One subscriber's failure never stops the others.
+ * One pass over every active subscription. Each alert is claimed in the
+ * database before it is sent, so overlapping runs never send it twice; a
+ * failed send releases the claim so the next run retries it. One
+ * subscriber's failure never stops the others.
  */
 export async function runSkyAlerts(deps: SkyAlertRunDeps): Promise<SkyAlertRunResult> {
   const dryRun = deps.dryRun ?? false
@@ -52,14 +56,19 @@ export async function runSkyAlerts(deps: SkyAlertRunDeps): Promise<SkyAlertRunRe
     if (subscription.aurora) {
       try {
         const reading = await deps.auroraAt(subscription.lat)
-        if (shouldSendAurora(reading.probability, subscription.lastAuroraAt, deps.now)) {
+        if (
+          shouldSendAurora(reading.probability, subscription.lastAuroraAt, deps.now) &&
+          deps.isDarkAt(subscription.lat, subscription.lng, deps.now)
+        ) {
           if (dryRun) {
             result.aurora += 1
-          } else if (await deps.send(auroraAlertEmail(subscription, reading, deps.siteUrl))) {
-            await deps.markAuroraSent(subscription.userId, deps.now)
-            result.aurora += 1
-          } else {
-            result.failed += 1
+          } else if (await deps.claimAurora(subscription, deps.now)) {
+            if (await deps.send(auroraAlertEmail(subscription, reading, deps.siteUrl))) {
+              result.aurora += 1
+            } else {
+              await deps.releaseAurora(subscription, deps.now)
+              result.failed += 1
+            }
           }
         }
       } catch (error) {
@@ -83,11 +92,13 @@ export async function runSkyAlerts(deps: SkyAlertRunDeps): Promise<SkyAlertRunRe
         if (issPass) {
           if (dryRun) {
             result.iss += 1
-          } else if (await deps.send(issAlertEmail(subscription, issPass, deps.siteUrl))) {
-            await deps.markIssSent(subscription.userId, issPass.risetime)
-            result.iss += 1
-          } else {
-            result.failed += 1
+          } else if (await deps.claimIss(subscription, issPass.risetime)) {
+            if (await deps.send(issAlertEmail(subscription, issPass, deps.siteUrl))) {
+              result.iss += 1
+            } else {
+              await deps.releaseIss(subscription, issPass.risetime)
+              result.failed += 1
+            }
           }
         }
       } catch (error) {

@@ -70,4 +70,44 @@ describe("SkyAlertsPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: /save alerts/i }));
     expect(await screen.findByText("Too many changes. Try again shortly.")).toBeInTheDocument();
   });
+
+  it("offers no settings when saved choices cannot be loaded, so a save cannot wipe them", async () => {
+    fetchMock.mockImplementation(() => json({ error: "Database down" }, 500));
+    render(<SkyAlertsPanel />);
+    expect(await screen.findByText(/could not load/i)).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /save alerts/i })).not.toBeInTheDocument();
+  });
+
+  it("locks the choices while a save is in flight", async () => {
+    let finish: (value: Response) => void = () => {};
+    fetchMock.mockImplementation((_url: string, init?: RequestInit) =>
+      init?.method === "PUT"
+        ? new Promise<Response>((resolve) => {
+            finish = resolve;
+          })
+        : json({ alerts: null })
+    );
+    render(<SkyAlertsPanel />);
+    const aurora = await screen.findByRole("checkbox", { name: /aurora/i });
+    fireEvent.click(aurora);
+    fireEvent.click(screen.getByRole("button", { name: /save alerts/i }));
+    await waitFor(() => expect(aurora).toBeDisabled());
+    finish(new Response(JSON.stringify({ alerts: null }), { status: 200 }));
+    await screen.findByText(/saved/i);
+    expect(aurora).not.toBeDisabled();
+  });
+
+  it("drops the previous account's choices when a different account signs in", async () => {
+    fetchMock.mockImplementation(() => json({ alerts: { lat: 1, lng: 2, aurora: true, iss: true } }));
+    const { rerender } = render(<SkyAlertsPanel />);
+    await waitFor(() => expect(screen.getByRole("checkbox", { name: /aurora/i })).toBeChecked());
+
+    fetchMock.mockImplementation(() => json({ alerts: null }));
+    mockUseSession.mockReturnValue({ data: { user: { id: "u2", email: "bo@example.com" } }, isPending: false });
+    rerender(<SkyAlertsPanel />);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.getByRole("checkbox", { name: /aurora/i })).not.toBeChecked());
+    expect(screen.getByRole("checkbox", { name: /iss/i })).not.toBeChecked();
+  });
 });

@@ -12,8 +12,10 @@ import { createSkyAlertStore } from "@/lib/sky-alerts-store";
  * supported, because link scanners would unsubscribe people by prefetching.
  */
 export async function POST(request: Request) {
+  // Generous: mail providers post one-click unsubscribes from shared servers.
+  // Guessing a 192-bit token is not feasible at any rate.
   const limit = await checkSharedRateLimit(`alerts-unsub:${getClientIp(request)}`, {
-    limit: 20,
+    limit: 300,
     windowMs: 60 * 60 * 1000,
   });
   if (!limit.allowed) {

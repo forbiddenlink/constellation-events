@@ -22,16 +22,23 @@ describe("GET /api/cron/sky-alerts", () => {
     expect(runSkyAlerts).not.toHaveBeenCalled();
   });
 
+  it("refuses to run with a secret shorter than 16 characters", async () => {
+    vi.stubEnv("CRON_SECRET", "short");
+    const response = await call({ authorization: "Bearer short" });
+    expect(response.status).toBe(503);
+    expect(runSkyAlerts).not.toHaveBeenCalled();
+  });
+
   it("rejects a missing or wrong secret", async () => {
-    vi.stubEnv("CRON_SECRET", "s3cret-value");
+    vi.stubEnv("CRON_SECRET", "s3cret-value-0123456789");
     expect((await call()).status).toBe(401);
     expect((await call({ authorization: "Bearer wrong" })).status).toBe(401);
     expect(runSkyAlerts).not.toHaveBeenCalled();
   });
 
   it("runs with the right secret and passes dry=1 through", async () => {
-    vi.stubEnv("CRON_SECRET", "s3cret-value");
-    const response = await call({ authorization: "Bearer s3cret-value" }, "?dry=1");
+    vi.stubEnv("CRON_SECRET", "s3cret-value-0123456789");
+    const response = await call({ authorization: "Bearer s3cret-value-0123456789" }, "?dry=1");
     expect(response.status).toBe(200);
     expect(runSkyAlerts).toHaveBeenCalledWith(expect.objectContaining({ dryRun: true }));
   });

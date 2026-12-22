@@ -13,6 +13,8 @@ import { getSiteUrl } from '@/lib/site-url'
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
 
+/** Matches the minimum in src/env.ts, which this route does not import. */
+const MIN_SECRET_LENGTH = 16
 /** Civil twilight ends when the sun is 6° below the horizon. */
 const DARK_SUN_ALTITUDE = -6
 
@@ -26,12 +28,12 @@ function isAuthorized(request: Request, secret: string): boolean {
 /**
  * GET /api/cron/sky-alerts
  *
- * Hourly Vercel cron (vercel.json). Vercel sends `Authorization: Bearer
+ * Vercel cron every 15 minutes (vercel.json). Vercel sends `Authorization: Bearer
  * $CRON_SECRET`. `?dry=1` reports what would be sent without sending.
  */
 export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET
-  if (!secret) {
+  if (!secret || secret.length < MIN_SECRET_LENGTH) {
     return NextResponse.json({ error: 'Cron is not configured' }, { status: 503 })
   }
   if (!isAuthorized(request, secret)) {
@@ -46,8 +48,10 @@ export async function GET(request: Request) {
 
   const result = await runSkyAlerts({
     listActive: store.listActive,
-    markAuroraSent: store.markAuroraSent,
-    markIssSent: store.markIssSent,
+    claimAurora: store.claimAurora,
+    releaseAurora: store.releaseAurora,
+    claimIss: store.claimIss,
+    releaseIss: store.releaseIss,
     auroraAt: async (lat) => {
       const forecast = await fetchAuroraForecast(lat)
       // Never alert on the offline estimate: only on NOAA's live Kp.

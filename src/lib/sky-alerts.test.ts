@@ -19,6 +19,7 @@ function pass(overrides: Partial<ISSPass> = {}): ISSPass {
     maxAltitude: 62,
     setAzimuth: 120,
     brightness: 'visible',
+    sunlit: true,
     ...overrides,
   }
 }
@@ -60,8 +61,9 @@ describe('pickIssPass', () => {
     expect(pickIssPass([chosen], NOW, alwaysDark, null)).toBe(chosen)
   })
 
-  it('skips passes outside the window, so each pass is alerted by one hourly run', () => {
-    expect(pickIssPass([pass({ risetime: minutes(10) })], NOW, alwaysDark, null)).toBeNull()
+  it('skips passes outside the 10 to 75 minute window', () => {
+    expect(pickIssPass([pass({ risetime: minutes(12) })], NOW, alwaysDark, null)).not.toBeNull()
+    expect(pickIssPass([pass({ risetime: minutes(8) })], NOW, alwaysDark, null)).toBeNull()
     expect(pickIssPass([pass({ risetime: minutes(80) })], NOW, alwaysDark, null)).toBeNull()
   })
 
@@ -70,6 +72,11 @@ describe('pickIssPass', () => {
       pickIssPass([pass({ brightness: 'possibly-visible' })], NOW, alwaysDark, null)
     ).toBeNull()
     expect(pickIssPass([pass()], NOW, () => false, null)).toBeNull()
+  })
+
+  it('skips passes where the ISS stays in Earth\'s shadow', () => {
+    expect(pickIssPass([pass({ sunlit: false })], NOW, alwaysDark, null)).toBeNull()
+    expect(pickIssPass([pass({ sunlit: undefined })], NOW, alwaysDark, null)).toBeNull()
   })
 
   it('never alerts the same pass twice', () => {

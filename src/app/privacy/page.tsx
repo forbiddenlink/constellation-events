@@ -29,7 +29,7 @@ export default function PrivacyPage() {
             <li>
               <h3>Location</h3>
               <p>
-                If you allow location access, or pick a city, we use your coordinates to work out sky, weather, satellite and dark-sky site results. They are sent to our server and to the services listed below. We do not save them to your account, except for sky alerts: if you turn them on, we save the place you chose, rounded to about 1 km, so we can check the sky there. It stays with your account until you delete the account.
+                If you allow location access, or pick a city, we use your coordinates to work out sky, weather, satellite and dark-sky site results. They are sent to our server and to the services listed below. We do not save them to your account, except for sky alerts: if you turn them on, we save the place you chose, rounded to about 1 km, so we can check the sky there. We delete it when you turn every alert off, unsubscribe, or delete your account.
               </p>
             </li>
             <li>

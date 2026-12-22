@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { checkSharedRateLimit } from "@/lib/rate-limit";
 
 const store = { unsubscribe: vi.fn() };
 vi.mock("@/lib/sky-alerts-store", () => ({ createSkyAlertStore: () => store }));
@@ -30,5 +31,12 @@ describe("POST /api/alerts/unsubscribe", () => {
     store.unsubscribe.mockResolvedValue(false);
     expect((await post("?token=nope")).status).toBe(404);
     expect((await post("")).status).toBe(400);
+  });
+
+  it("allows enough unsubscribes per IP for a mail provider's shared servers", async () => {
+    store.unsubscribe.mockResolvedValue(true);
+    await post("?token=tok_123");
+    const [, options] = vi.mocked(checkSharedRateLimit).mock.calls[0];
+    expect(options.limit).toBeGreaterThanOrEqual(300);
   });
 });

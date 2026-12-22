@@ -49,17 +49,48 @@ describe.skipIf(!url)("Postgres sky alert store", () => {
     expect((await store.listActive()).some((alert) => alert.userId === unverified)).toBe(false);
   });
 
-  it("records sends and unsubscribes by token", async () => {
+  it("claims each alert once, even when two runs race", async () => {
+    const row = (await store.listActive()).find((alert) => alert.userId === verified)!;
     const at = new Date("2026-12-22T02:30:00Z");
-    await store.markAuroraSent(verified, at);
-    await store.markIssSent(verified, at);
-    const row = (await store.listActive()).find((alert) => alert.userId === verified);
-    expect(row?.lastAuroraAt?.toISOString()).toBe(at.toISOString());
-    expect(row?.lastIssPassAt?.toISOString()).toBe(at.toISOString());
+    const [first, second] = await Promise.all([store.claimAurora(row, at), store.claimAurora(row, at)]);
+    expect([first, second].sort()).toEqual([false, true]);
 
+    const passAt = new Date("2026-12-22T03:10:00Z");
+    expect(await store.claimIss(row, passAt)).toBe(true);
+    expect(await store.claimIss(row, passAt)).toBe(false);
+
+    const after = (await store.listActive()).find((alert) => alert.userId === verified)!;
+    expect(after.lastAuroraAt?.toISOString()).toBe(at.toISOString());
+    expect(after.lastIssPassAt?.toISOString()).toBe(passAt.toISOString());
+  });
+
+  it("releasing a claim restores the previous value so the next run retries", async () => {
+    const row = (await store.listActive()).find((alert) => alert.userId === verified)!;
+    const at = new Date("2026-12-23T02:30:00Z");
+    expect(await store.claimAurora(row, at)).toBe(true);
+    await store.releaseAurora(row, at);
+    const after = (await store.listActive()).find((alert) => alert.userId === verified)!;
+    expect(after.lastAuroraAt?.toISOString()).toBe(row.lastAuroraAt?.toISOString());
+    expect(await store.claimAurora(after, at)).toBe(true);
+  });
+
+  it("unsubscribing deletes the place and token, and a claim from a stale read then fails", async () => {
+    const row = (await store.listActive()).find((alert) => alert.userId === verified)!;
     expect(await store.unsubscribe("not-a-token")).toBe(false);
-    expect(await store.unsubscribe(row!.unsubscribeToken)).toBe(true);
-    expect((await store.listActive()).some((alert) => alert.userId === verified)).toBe(false);
-    expect(await store.get(verified)).toMatchObject({ aurora: false, iss: false });
+    expect(await store.unsubscribe(row.unsubscribeToken)).toBe(true);
+    expect(await store.get(verified)).toBeNull();
+    expect(await store.claimIss(row, new Date("2026-12-24T03:10:00Z"))).toBe(false);
+    expect(await store.unsubscribe(row.unsubscribeToken)).toBe(false);
+  });
+
+  it("saving with every alert off keeps no place, and re-enabling issues a new token", async () => {
+    await store.save(verified, { lat: 10, lng: 20, aurora: true, iss: false });
+    const token = (await store.listActive()).find((alert) => alert.userId === verified)!.unsubscribeToken;
+    await store.save(verified, { lat: 10, lng: 20, aurora: false, iss: false });
+    expect(await store.get(verified)).toBeNull();
+    await store.save(verified, { lat: 10, lng: 20, aurora: false, iss: true });
+    const fresh = (await store.listActive()).find((alert) => alert.userId === verified)!;
+    expect(fresh.unsubscribeToken).not.toBe(token);
+    expect(await store.unsubscribe(token)).toBe(false);
   });
 });

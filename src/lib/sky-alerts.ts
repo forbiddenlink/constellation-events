@@ -21,10 +21,10 @@ const HOUR = 60 * MINUTE
 /** A storm stays "likely" for hours; one email per night is enough. */
 const AURORA_QUIET_PERIOD = 18 * HOUR
 /**
- * The cron runs hourly. A pass is alerted by the one run that sees it rising
- * 15 to 75 minutes ahead: enough notice to step outside, never twice.
+ * The cron runs every 15 minutes, so each pass is seen rising 10 to 75 minutes
+ * ahead by several runs: a failed send is retried, and the claim stops repeats.
  */
-const ISS_WINDOW_START = 15 * MINUTE
+const ISS_WINDOW_START = 10 * MINUTE
 const ISS_WINDOW_END = 75 * MINUTE
 /** Pass times from successive predictions drift by a step or two. */
 const SAME_PASS_TOLERANCE = 10 * MINUTE
@@ -48,7 +48,7 @@ export function pickIssPass(
     passes.find((candidate) => {
       const lead = candidate.risetime.getTime() - now.getTime()
       if (lead < ISS_WINDOW_START || lead > ISS_WINDOW_END) return false
-      if (candidate.brightness !== 'visible') return false
+      if (candidate.brightness !== 'visible' || candidate.sunlit !== true) return false
       if (
         lastPassAt &&
         Math.abs(candidate.risetime.getTime() - lastPassAt.getTime()) <= SAME_PASS_TOLERANCE

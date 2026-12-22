@@ -31,8 +31,16 @@ export function createSkyAlertStore(pool: Pool) {
       return rows[0] ?? null
     },
 
-    /** Upserts settings. The unsubscribe token is set once and never rotated by an edit. */
+    /**
+     * Upserts settings. Turning every alert off deletes the row, so no place is
+     * kept and old unsubscribe links stop working. The token is set once per
+     * opt-in and never rotated by an edit.
+     */
     async save(userId: string, settings: SkyAlertSettings): Promise<void> {
+      if (!settings.aurora && !settings.iss) {
+        await pool.query('DELETE FROM sky_alert WHERE user_id = $1', [userId])
+        return
+      }
       await pool.query(
         `INSERT INTO sky_alert (user_id, lat, lng, aurora, iss, unsubscribe_token)
          VALUES ($1, $2, $3, $4, $5, $6)
@@ -71,23 +79,46 @@ export function createSkyAlertStore(pool: Pool) {
       }))
     },
 
-    async markAuroraSent(userId: string, at: Date): Promise<void> {
-      await pool.query('UPDATE sky_alert SET last_aurora_at = $2 WHERE user_id = $1', [userId, at])
-    },
-
-    async markIssSent(userId: string, passAt: Date): Promise<void> {
-      await pool.query('UPDATE sky_alert SET last_iss_pass_at = $2 WHERE user_id = $1', [
-        userId,
-        passAt,
-      ])
-    },
-
-    /** Turns every alert off for the token's owner. Returns false for an unknown token. */
-    async unsubscribe(token: string): Promise<boolean> {
+    /**
+     * Compare-and-set on the value `listActive` returned: only one of two
+     * overlapping runs wins, and a row deleted or switched off since then
+     * fails the claim.
+     */
+    async claimAurora(subscription: SkyAlertSubscription, at: Date): Promise<boolean> {
       const result = await pool.query(
-        'UPDATE sky_alert SET aurora = false, iss = false, updated_at = now() WHERE unsubscribe_token = $1',
-        [token]
+        `UPDATE sky_alert SET last_aurora_at = $2
+          WHERE user_id = $1 AND aurora AND last_aurora_at IS NOT DISTINCT FROM $3`,
+        [subscription.userId, at, subscription.lastAuroraAt]
       )
+      return (result.rowCount ?? 0) > 0
+    },
+
+    async releaseAurora(subscription: SkyAlertSubscription, at: Date): Promise<void> {
+      await pool.query(
+        'UPDATE sky_alert SET last_aurora_at = $3 WHERE user_id = $1 AND last_aurora_at = $2',
+        [subscription.userId, at, subscription.lastAuroraAt]
+      )
+    },
+
+    async claimIss(subscription: SkyAlertSubscription, passAt: Date): Promise<boolean> {
+      const result = await pool.query(
+        `UPDATE sky_alert SET last_iss_pass_at = $2
+          WHERE user_id = $1 AND iss AND last_iss_pass_at IS NOT DISTINCT FROM $3`,
+        [subscription.userId, passAt, subscription.lastIssPassAt]
+      )
+      return (result.rowCount ?? 0) > 0
+    },
+
+    async releaseIss(subscription: SkyAlertSubscription, passAt: Date): Promise<void> {
+      await pool.query(
+        'UPDATE sky_alert SET last_iss_pass_at = $3 WHERE user_id = $1 AND last_iss_pass_at = $2',
+        [subscription.userId, passAt, subscription.lastIssPassAt]
+      )
+    },
+
+    /** Deletes the token owner's alerts and saved place. Returns false for an unknown token. */
+    async unsubscribe(token: string): Promise<boolean> {
+      const result = await pool.query('DELETE FROM sky_alert WHERE unsubscribe_token = $1', [token])
       return (result.rowCount ?? 0) > 0
     },
   }
