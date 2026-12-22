@@ -32,4 +32,18 @@ describe('telemetry scrub', () => {
 
     expect(JSON.stringify(event)).not.toMatch(/abc|def/)
   })
+
+  it('handles circular references without overflowing the stack', () => {
+    const inner: Record<string, unknown> = { url: '/reset-password?token=abc' }
+    inner.self = inner
+    const list: unknown[] = [inner]
+    list.push(list)
+
+    const event = scrubSentryEvent({ extra: { inner, list } }) as {
+      extra: { inner: Record<string, unknown> }
+    }
+
+    expect(event.extra.inner.url).toBe('/reset-password?token=REDACTED')
+    expect(event.extra.inner.self).toBe(event.extra.inner)
+  })
 })
