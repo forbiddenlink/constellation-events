@@ -5,6 +5,7 @@ export interface OutgoingEmail {
   subject: string
   text: string
   replyTo?: string
+  headers?: Record<string, string>
 }
 
 export function isEmailConfigured(): boolean {
@@ -15,7 +16,7 @@ export function isEmailConfigured(): boolean {
  * Sends one plain-text email through the Resend REST API.
  * Returns false when sending is not configured or Resend rejects the message.
  */
-export async function sendEmail({ to, subject, text, replyTo }: OutgoingEmail): Promise<boolean> {
+export async function sendEmail({ to, subject, text, replyTo, headers }: OutgoingEmail): Promise<boolean> {
   const apiKey = process.env.RESEND_API_KEY
   if (!apiKey) return false
 
@@ -26,6 +27,7 @@ export async function sendEmail({ to, subject, text, replyTo }: OutgoingEmail): 
       from: process.env.CONTACT_FROM_EMAIL || DEFAULT_FROM,
       to: [to],
       ...(replyTo ? { reply_to: replyTo } : {}),
+      ...(headers ? { headers } : {}),
       subject,
       text,
     }),
