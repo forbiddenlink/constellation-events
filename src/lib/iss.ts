@@ -5,6 +5,7 @@
  * Pass predictions fall back to the N2YO API when TLE data is unavailable
  */
 
+import * as Astronomy from "astronomy-engine";
 import * as satellite from "satellite.js";
 import type { Coordinates } from "@/lib/geo";
 
@@ -15,6 +16,8 @@ export type ISSPass = {
   maxAltitude: number; // degrees
   setAzimuth: number; // degrees
   brightness: "visible" | "possibly-visible" | "not-visible";
+  /** Sunlit at some point while above the horizon. Unset when unknown. */
+  sunlit?: boolean;
 };
 
 export type ISSPosition = {
@@ -172,6 +175,25 @@ export function generateGroundTrack(
   return track;
 }
 
+const EARTH_RADIUS_KM = 6378.137;
+
+type Vector = { x: number; y: number; z: number };
+
+/**
+ * Whether a satellite at `position` (km, Earth-centred) is in sunlight,
+ * using a cylindrical Earth shadow. `sun` is any vector toward the Sun.
+ */
+export function isSunlit(position: Vector, sun: Vector): boolean {
+  const length = Math.hypot(sun.x, sun.y, sun.z);
+  const ux = sun.x / length;
+  const uy = sun.y / length;
+  const uz = sun.z / length;
+  const along = position.x * ux + position.y * uy + position.z * uz;
+  if (along >= 0) return true;
+  const offset = Math.hypot(position.x - along * ux, position.y - along * uy, position.z - along * uz);
+  return offset > EARTH_RADIUS_KM;
+}
+
 /**
  * Calculate ISS passes using satellite.js
  * More accurate than API-based predictions
@@ -199,6 +221,7 @@ export function calculateISSPasses(
   let maxEl = 0;
   let riseAz = 0;
   let setAz = 0;
+  let sunlit = false;
 
   // Step through time looking for passes
   while (currentTime < endTime && passes.length < count) {
@@ -212,6 +235,10 @@ export function calculateISSPasses(
 
       const elevation = satellite.radiansToDegrees(lookAngles.elevation);
       const azimuth = satellite.radiansToDegrees(lookAngles.azimuth);
+      // TEME (satellite.js) and J2000 (astronomy-engine) differ by a fraction of a degree,
+      // far below what a cylindrical shadow model can resolve.
+      const lit =
+        elevation > 0 && isSunlit(positionEci, Astronomy.GeoVector(Astronomy.Body.Sun, currentTime, false));
 
       if (elevation > 0 && !inPass) {
         // Pass starting
@@ -219,7 +246,9 @@ export function calculateISSPasses(
         passStart = new Date(currentTime);
         maxEl = elevation;
         riseAz = azimuth;
+        sunlit = lit;
       } else if (elevation > 0 && inPass) {
+        sunlit = sunlit || lit;
         // During pass
         if (elevation > maxEl) {
           maxEl = elevation;
@@ -237,7 +266,8 @@ export function calculateISSPasses(
             riseAzimuth: riseAz < 0 ? riseAz + 360 : riseAz,
             maxAltitude: maxEl,
             setAzimuth: setAz < 0 ? setAz + 360 : setAz,
-            brightness: maxEl > 40 ? "visible" : maxEl > 20 ? "possibly-visible" : "not-visible"
+            brightness: maxEl > 40 ? "visible" : maxEl > 20 ? "possibly-visible" : "not-visible",
+            sunlit
           });
         }
         passStart = null;
