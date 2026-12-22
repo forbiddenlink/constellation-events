@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.4.1](https://github.com/forbiddenlink/constellation-events/compare/v1.4.0...v1.4.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **horizons:** send JPL requests one at a time ([#191](https://github.com/forbiddenlink/constellation-events/issues/191)) ([bf3c515](https://github.com/forbiddenlink/constellation-events/commit/bf3c515567f56324e4e12ed061c42d1bf8b86bac))
+* **sentry:** report upstream failures that routes hide ([#189](https://github.com/forbiddenlink/constellation-events/issues/189)) ([f8288b2](https://github.com/forbiddenlink/constellation-events/commit/f8288b2e212712a5d8e8f8c87d78d714ee571171))
+
 ## [1.4.0](https://github.com/forbiddenlink/constellation-events/compare/v1.3.0...v1.4.0) (2026-12-22)
 
 
