@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.0](https://github.com/forbiddenlink/constellation-events/compare/v1.4.1...v1.5.0) (2026-12-24)
+
+
+### Features
+
+* **email:** design the emails and give pass times in local time ([#194](https://github.com/forbiddenlink/constellation-events/issues/194)) ([bfaf18a](https://github.com/forbiddenlink/constellation-events/commit/bfaf18ae8283f182ab1b1cb3cb3ea7d5c5e74e85))
+
 ## [1.4.1](https://github.com/forbiddenlink/constellation-events/compare/v1.4.0...v1.4.1) (2026-12-22)
 
 
