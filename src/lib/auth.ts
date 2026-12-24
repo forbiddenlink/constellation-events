@@ -1,6 +1,7 @@
 import { betterAuth } from "better-auth";
 import { after } from "next/server";
 import { isEmailConfigured, sendEmail, type OutgoingEmail } from "@/lib/email";
+import { renderEmailHtml } from "@/lib/email-layout";
 import { getDbPool } from "@/lib/db";
 import { checkSharedRateLimit, getClientIp } from "@/lib/rate-limit";
 import { getProductionOrigins } from "@/lib/site-url";
@@ -67,6 +68,13 @@ export const auth = betterAuth({
         to: user.email,
         subject: "Reset your Constellation password",
         text: `Someone asked to reset the password for this account.\n\nSet a new password: ${url}\n\nThe link expires in one hour. If you did not ask for this, ignore this email.`,
+        html: renderEmailHtml({
+          preheader: "The link works for one hour.",
+          heading: "Reset your password",
+          paragraphs: ["Someone asked to reset the password for this Constellation account."],
+          button: { label: "Set a new password", url },
+          after: ["The link expires in one hour. If you did not ask for this, ignore this email."],
+        }),
       }, request);
     },
   },
@@ -82,6 +90,15 @@ export const auth = betterAuth({
         to: user.email,
         subject: "Confirm your Constellation email",
         text: `Confirm this address to finish setting up your Constellation account: ${url}\n\nA password was chosen when the account was created. If you did not create it, do not confirm. To take over the address, use "Forgot password?" on the sign-in form instead.`,
+        html: renderEmailHtml({
+          preheader: "One step left to finish setting up your account.",
+          heading: "Confirm your email",
+          paragraphs: ["Confirm this address to finish setting up your Constellation account."],
+          button: { label: "Confirm email", url },
+          after: [
+            'A password was chosen when the account was created. If you did not create it, do not confirm. To take over the address, use "Forgot password?" on the sign-in form instead.',
+          ],
+        }),
       }, request);
     },
   },
