@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.1](https://github.com/forbiddenlink/constellation-events/compare/v1.5.0...v1.5.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* **og:** build the share image once instead of on every request ([#196](https://github.com/forbiddenlink/constellation-events/issues/196)) ([cd3d33d](https://github.com/forbiddenlink/constellation-events/commit/cd3d33d610b78750abf5de051b0c1587be02d4ca))
+
 ## [1.5.0](https://github.com/forbiddenlink/constellation-events/compare/v1.4.1...v1.5.0) (2026-12-24)
 
 
