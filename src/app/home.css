@@ -1069,8 +1069,13 @@ html:has(.home-root) body {
   color: var(--cream);
   overflow: hidden;
 }
+/* StarMap sets its own fixed height; fill the frame here instead. */
+.home-root .map-frame .map-body > div {
+  height: 100%;
+}
 .home-root .map-frame figcaption {
   padding-top: 6px;
+  color: var(--ink);
 }
 
 /* ---------- strips (ISS / aurora) ---------- */
