@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import useRoutePath from "@/hooks/useRoutePath";
 import ClientErrorBoundary from "@/components/ClientErrorBoundary";
 import HomeNav from "@/components/home/HomeNav";
 import BackPage from "@/components/home/BackPage";
@@ -14,7 +14,7 @@ import "@/app/sub.css";
  * plate styles in sub.css.
  */
 export default function SiteChrome({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
+  const pathname = useRoutePath();
 
   if (pathname === "/") {
     return <ClientErrorBoundary>{children}</ClientErrorBoundary>;
