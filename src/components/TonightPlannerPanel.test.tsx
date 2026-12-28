@@ -147,6 +147,45 @@ describe("TonightPlannerPanel", () => {
     });
   });
 
+  it("says the plan is for the default place until one is chosen", async () => {
+    mockFetch.mockImplementation(() => mockJsonResponse(mockPlannerData));
+
+    render(<TonightPlannerPanel />);
+
+    expect(await screen.findByText(/For Las Vegas, NV \(default\)/)).toBeInTheDocument();
+  });
+
+  it("does not name the default place once a location is set", async () => {
+    mockUseGeolocation.mockReturnValue({ status: "ready", lat: 40.71, lng: -74.01, error: null });
+    mockFetch.mockImplementation(() => mockJsonResponse(mockPlannerData));
+
+    render(<TonightPlannerPanel />);
+
+    await screen.findByText("Excellent Night");
+    expect(screen.queryByText(/Las Vegas/)).not.toBeInTheDocument();
+  });
+
+  it("shows times in the plan's own time zone, not the viewer's", async () => {
+    mockFetch.mockImplementation(() =>
+      mockJsonResponse({
+        ...mockPlannerData,
+        timeZone: "America/Los_Angeles",
+        optimalWindow: {
+          start: "2026-12-29T02:05:00Z",
+          end: "2026-12-29T13:18:00Z",
+          duration: 11,
+          quality: 90,
+        },
+      }),
+    );
+
+    render(<TonightPlannerPanel />);
+
+    expect(await screen.findByText("6:05 PM")).toBeInTheDocument();
+    expect(screen.getByText("5:18 AM")).toBeInTheDocument();
+    expect(screen.getByText("Times in PST")).toBeInTheDocument();
+  });
+
   it("displays local dark sky score", async () => {
     mockFetch.mockImplementation(() => mockJsonResponse(mockPlannerData));
 
@@ -326,7 +365,7 @@ describe("TonightPlannerPanel", () => {
     render(<TonightPlannerPanel />);
 
     await waitFor(() => {
-      expect(screen.getByText(/Using default coordinates/)).toBeInTheDocument();
+      expect(screen.getByText(/For Las Vegas, NV \(default\)/)).toBeInTheDocument();
     });
   });
 

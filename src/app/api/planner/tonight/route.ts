@@ -16,6 +16,7 @@ import { estimateDarkSkyScore } from "@/lib/locations";
 import { getCache, setCache } from "@/lib/cache";
 import { getISSPasses } from "@/lib/iss";
 import * as Astronomy from "astronomy-engine";
+import tzLookup from "@photostructure/tz-lookup";
 import { getObservingTimes, peakDuring } from "../../sky/observing";
 
 const PLANNER_TTL_MS = 10 * 60 * 1000;
@@ -31,6 +32,7 @@ type VisiblePlanet = {
 
 type PlannerPayload = {
   location: Coordinates;
+  timeZone: string;
   date: string;
   moon: {
     phase: string;
@@ -236,6 +238,7 @@ export async function GET(request: Request) {
 
     const payload: PlannerPayload = {
       location: coords,
+      timeZone: tzLookup(coords.lat, coords.lng),
       date: new Date().toISOString(),
       moon: {
         phase: moonPhase.name,
