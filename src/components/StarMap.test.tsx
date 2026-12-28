@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 
 // Store the original env
 const originalEnv = { ...process.env };
@@ -17,7 +17,14 @@ const { mockMap, MockMapClass, setAccessToken, getAccessToken } = vi.hoisted(() 
     addLayer: vi.fn(),
     removeLayer: vi.fn(),
     removeSource: vi.fn(),
-    setPaintProperty: vi.fn()
+    setPaintProperty: vi.fn(),
+    getStyle: vi.fn(() => ({
+      layers: [
+        { id: "land", type: "background" },
+        { id: "road-label", type: "symbol" },
+        { id: "city-label", type: "symbol" }
+      ]
+    }))
   };
 
   // Create a proper mock constructor class
@@ -33,6 +40,7 @@ const { mockMap, MockMapClass, setAccessToken, getAccessToken } = vi.hoisted(() 
     removeLayer = mockMap.removeLayer;
     removeSource = mockMap.removeSource;
     setPaintProperty = mockMap.setPaintProperty;
+    getStyle = mockMap.getStyle;
   }
 
   let accessToken = "";
@@ -206,12 +214,21 @@ describe("StarMap", () => {
     expect(mapContainer).toHaveClass("relative");
   });
 
-  it("handles missing light pollution tiles env var", () => {
-    // Component should handle missing env var gracefully
-    const { container } = render(
-      <StarMap showLightPollution={true} overlayOpacity={0.5} />
-    );
+  it("adds NASA night lights under the place names", async () => {
+    render(<StarMap showLightPollution={true} overlayOpacity={0.5} />);
 
-    expect(container.firstChild).toBeInTheDocument();
+    await waitFor(() => expect(mockMap.addLayer).toHaveBeenCalled());
+
+    expect(mockMap.addSource).toHaveBeenCalledWith(
+      "light-pollution",
+      expect.objectContaining({
+        tiles: [expect.stringMatching(/^https:\/\/gibs\.earthdata\.nasa\.gov\/.*\/\{z\}\/\{y\}\/\{x\}\.png$/)],
+        maxzoom: 8
+      })
+    );
+    expect(mockMap.addLayer).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "light-pollution-layer" }),
+      "road-label"
+    );
   });
 });

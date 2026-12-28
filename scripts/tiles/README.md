@@ -1,6 +1,7 @@
 # Light-Pollution Tile Pipeline (Constellation)
 
-This pipeline builds and publishes our own light-pollution tile set.
+This pipeline builds and publishes our own light-pollution tile set. The app no
+longer reads it: `src/components/StarMap.tsx` loads NASA GIBS tiles directly.
 
 ## Required tools
 

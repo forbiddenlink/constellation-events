@@ -5,8 +5,7 @@
 export const config = {
   // Mapbox
   mapbox: {
-    token: process.env.NEXT_PUBLIC_MAPBOX_TOKEN || "",
-    tileUrl: process.env.NEXT_PUBLIC_LIGHTPOLLUTION_TILES || ""
+    token: process.env.NEXT_PUBLIC_MAPBOX_TOKEN || ""
   },
 
   // Weather APIs
@@ -54,10 +53,6 @@ export function validateConfig() {
 
   if (!config.mapbox.token) {
     warnings.push("NEXT_PUBLIC_MAPBOX_TOKEN is not set - maps will not work");
-  }
-
-  if (!config.mapbox.tileUrl) {
-    warnings.push("NEXT_PUBLIC_LIGHTPOLLUTION_TILES is not set - light pollution overlay disabled");
   }
 
   if (!config.weather.openWeatherKey && config.weather.provider === "openweather") {
