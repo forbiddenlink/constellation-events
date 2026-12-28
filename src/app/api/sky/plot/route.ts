@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import tzLookup from "@photostructure/tz-lookup";
 import { parseCoordinates } from "@/lib/geo";
 import { checkRateLimit, getClientIp, RATE_LIMITS } from "@/lib/rate-limit";
 import { buildSkyPlot } from "@/lib/sky-plot";
@@ -16,5 +17,5 @@ export async function GET(request: Request) {
   }
   const { searchParams } = new URL(request.url);
   const coords = parseCoordinates(searchParams.get("lat"), searchParams.get("lng")) ?? fallbackLocation;
-  return NextResponse.json(buildSkyPlot(coords));
+  return NextResponse.json({ ...buildSkyPlot(coords), timeZone: tzLookup(coords.lat, coords.lng) });
 }

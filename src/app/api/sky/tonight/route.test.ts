@@ -51,6 +51,7 @@ describe("GET /api/sky/tonight", () => {
 
     expect(body.highlights.map((h: { id: string }) => h.id)).toEqual(["saturn"]);
     expect(body.highlights[0].bestTime).toBe("2026-12-22T05:00:00.000Z");
+    expect(body.timeZone).toMatch(/^[A-Z][a-z]+\/\w+/);
   });
 
   it("reports the outage to Sentry when it serves fallback data", async () => {

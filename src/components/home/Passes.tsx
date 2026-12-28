@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import useGeolocation from "@/hooks/useGeolocation";
 import LocalTime from "@/components/LocalTime";
+import { formatPlaceTime } from "@/lib/place-time";
 
 const DEFAULT_LAT = 36.1147;
 const DEFAULT_LNG = -115.1728;
@@ -17,6 +18,7 @@ type ISSPass = {
 type ISSData = {
   position: { latitude: number; longitude: number; altitude: number; velocity: number } | null;
   passes: ISSPass[];
+  timeZone?: string;
   source: "satellite.js" | "api" | "estimated";
   generatedAt: string;
 };
@@ -34,14 +36,13 @@ const BRIGHTNESS: Record<ISSPass["brightness"], string> = {
   "not-visible": "Dim"
 };
 
-const formatPassDate = (date: Date) =>
-  date.toLocaleString(undefined, {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit"
-  });
+const PASS_DATE: Intl.DateTimeFormatOptions = {
+  weekday: "short",
+  month: "short",
+  day: "numeric",
+  hour: "numeric",
+  minute: "2-digit"
+};
 
 function useTarget() {
   const geo = useGeolocation();
@@ -85,6 +86,7 @@ function IssStrip({ lat, lng }: { lat: number; lng: number }) {
   }, [lat, lng]);
 
   const next = data?.passes[0];
+  const formatPassDate = (date: Date) => formatPlaceTime(date, data?.timeZone, PASS_DATE);
 
   return (
     <div className="strip">

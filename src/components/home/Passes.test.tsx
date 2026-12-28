@@ -9,7 +9,7 @@ vi.mock("@/hooks/useGeolocation", () => ({
 const risetime = "2026-12-22T02:23:00.000Z";
 
 describe("Passes", () => {
-  it("shows the next pass in the viewer's local time with the date", async () => {
+  it("shows the next pass on the chosen place's clock with the date", async () => {
     vi.stubGlobal("fetch", vi.fn(async (url: string) =>
       new Response(JSON.stringify(
         url.startsWith("/api/iss")
@@ -21,6 +21,7 @@ describe("Passes", () => {
                 brightness: "visible",
                 formatted: { riseDirection: "W", setDirection: "E", maxAltitude: "45°" }
               }],
+              timeZone: "Asia/Tokyo",
               source: "satellite.js"
             }
           : {
@@ -32,7 +33,8 @@ describe("Passes", () => {
       ))
     ));
     const expected = new Date(risetime).toLocaleString(undefined, {
-      weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit"
+      weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
+      timeZone: "Asia/Tokyo", timeZoneName: "short"
     });
     render(<Passes />);
     expect(await screen.findByText(expected)).toBeInTheDocument();

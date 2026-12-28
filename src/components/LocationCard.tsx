@@ -1,4 +1,5 @@
 import LocalTime from "@/components/LocalTime";
+import { formatPlaceTime } from "@/lib/place-time";
 import type { LocationItem } from "@/lib/mock";
 import type { DarkSkyLocation } from "@/lib/locations";
 
@@ -10,12 +11,12 @@ function isDarkSkyLocation(location: LocationItem | DarkSkyLocation): location i
   return "distanceDisplay" in location;
 }
 
-const formatTime = (date: Date) => date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-
 export default function LocationCard({ location }: LocationCardProps) {
   const distance = isDarkSkyLocation(location) ? location.distanceDisplay : location.distance;
   const description = isDarkSkyLocation(location) ? location.description : location.note;
   const score = location.darkSkyScore;
+  const formatTime = (date: Date) =>
+    formatPlaceTime(date, isDarkSkyLocation(location) ? location.timeZone : undefined);
 
   return (
     <article className="field-row field-row-loc">

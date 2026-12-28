@@ -5,12 +5,14 @@ import { tonightHighlights } from "@/lib/mock";
 import type { TonightObject } from "@/lib/mock";
 import useGeolocation from "@/hooks/useGeolocation";
 import LocalTime from "@/components/LocalTime";
+import { formatPlaceTime } from "@/lib/place-time";
 
 type TonightResponse = {
   highlights: TonightObject[];
   generatedAt: string;
   source?: string;
   darkWindow?: boolean;
+  timeZone?: string;
 };
 
 const ENTRY_COUNT = 5;
@@ -21,7 +23,7 @@ const formatTimestamp = (date: Date) =>
 
 // bestTime is either an ISO UTC instant (JPL Horizons) or plain text
 // ("Alt: 42°") from the astronomy-engine fallback. Only the former needs
-// viewer-local formatting.
+// formatting, in the observed place's time zone.
 const isIsoInstant = (value: string) => ISO_INSTANT.test(value);
 
 function bestTimeLabel(value: string) {
@@ -131,7 +133,7 @@ export default function TonightLog() {
                         {item.type} ·{" "}
                         {isIsoInstant(item.bestTime) ? (
                           <>
-                            Best at <LocalTime iso={item.bestTime} format={formatTimestamp} />
+                            Best at <LocalTime iso={item.bestTime} format={(date) => formatPlaceTime(date, data?.timeZone)} />
                           </>
                         ) : (
                           bestTimeLabel(item.bestTime)

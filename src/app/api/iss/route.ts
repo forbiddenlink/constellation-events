@@ -1,5 +1,6 @@
 import * as Sentry from "@sentry/nextjs";
 import { NextResponse } from "next/server";
+import tzLookup from "@photostructure/tz-lookup";
 import { parseCoordinates } from "@/lib/geo";
 import { config } from "@/lib/config";
 import { checkRateLimit, getClientIp, RATE_LIMITS } from "@/lib/rate-limit";
@@ -66,6 +67,7 @@ export async function GET(request: Request) {
           }))
         : undefined,
       location: coords,
+      timeZone: tzLookup(coords.lat, coords.lng),
       source: orbitData.source,
       generatedAt: new Date().toISOString()
     });

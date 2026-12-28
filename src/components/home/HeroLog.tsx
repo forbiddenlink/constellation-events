@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { formatPlaceTime } from "@/lib/place-time";
 import useGeolocation, { requestGeolocation, setManualLocation } from "@/hooks/useGeolocation";
 
 type GeocodingResult = {
@@ -17,6 +18,7 @@ type PlannerSummary = {
   visiblePlanets: { name: string }[];
   optimalWindow: { start: string; end: string } | null;
   localDarkSkyScore: number | null;
+  timeZone?: string;
 };
 
 type SkyQualityResponse = {
@@ -28,10 +30,10 @@ type SkyQualityResponse = {
 const LAS_VEGAS_LAT = 36.1147;
 const LAS_VEGAS_LNG = -115.1728;
 
-function formatTime(iso: string) {
+function formatTime(iso: string, timeZone?: string) {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  return formatPlaceTime(d, timeZone);
 }
 
 function qualityState(quality: number): "good" | "fair" | "poor" {
@@ -267,7 +269,7 @@ export default function HeroLog() {
             <span className="field-label">Go?</span>
             <span className="mono">
               {sky.verdict ? `Tonight: ${sky.verdict}` : "Tonight"}
-              {summary?.optimalWindow ? `${sky.verdict ? ", " : ": "}best ${formatTime(summary.optimalWindow.start)} to ${formatTime(summary.optimalWindow.end)}` : ""}
+              {summary?.optimalWindow ? `${sky.verdict ? ", " : ": "}best ${formatTime(summary.optimalWindow.start, summary.timeZone)} to ${formatTime(summary.optimalWindow.end, summary.timeZone)}` : ""}
               {summary && !summary.optimalWindow ? `${sky.verdict ? ", " : ": "}no dark window` : ""}
             </span>
           </div>
