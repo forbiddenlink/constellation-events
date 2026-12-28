@@ -1,5 +1,6 @@
 import * as Sentry from "@sentry/nextjs";
 import { NextResponse } from "next/server";
+import tzLookup from "@photostructure/tz-lookup";
 import { tonightHighlights, type TonightObject } from "@/lib/mock";
 import { parseCoordinates } from "@/lib/geo";
 import { fetchObserverTable, getDefaultTargets, type HorizonsPoint } from "@/lib/horizons";
@@ -111,6 +112,7 @@ export async function GET(request: Request) {
 
   const { searchParams } = new URL(request.url);
   const coords = parseCoordinates(searchParams.get("lat"), searchParams.get("lng")) ?? fallbackLocation;
+  const timeZone = tzLookup(coords.lat, coords.lng);
   const times = getObservingTimes(coords.lat, coords.lng);
   if (times.length === 0) {
     // The sky never gets dark, so there is nothing to list.
@@ -118,6 +120,7 @@ export async function GET(request: Request) {
       highlights: [],
       darkWindow: false,
       source: "astronomy-engine",
+      timeZone,
       generatedAt: new Date().toISOString(),
     });
   }
@@ -136,6 +139,7 @@ export async function GET(request: Request) {
       return NextResponse.json({
         highlights,
         source: "JPL Horizons",
+        timeZone,
         generatedAt: new Date().toISOString(),
       });
     }
@@ -154,6 +158,7 @@ export async function GET(request: Request) {
     return NextResponse.json({
       highlights: computed ? celestialHighlights : tonightHighlights,
       source: computed ? "astronomy-engine" : "mock",
+      timeZone,
       generatedAt: new Date().toISOString(),
     });
   } catch (error) {
@@ -170,6 +175,7 @@ export async function GET(request: Request) {
       highlights:
         celestialHighlights.length > 0 ? celestialHighlights : tonightHighlights,
       source: celestialHighlights.length > 0 ? "astronomy-engine" : "mock",
+      timeZone,
       generatedAt: new Date().toISOString(),
       error: "Horizons unavailable",
     });

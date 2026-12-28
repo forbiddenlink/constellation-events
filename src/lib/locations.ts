@@ -21,6 +21,7 @@ export type DarkSkyLocation = {
   bestWindow: string;
   bestWindowStart?: string; // ISO instant, for formatting in the browser
   bestWindowEnd?: string;
+  timeZone?: string; // IANA zone, stored because a coordinate lookup puts Great Basin in Mountain time
   accessibility: "easy" | "moderate" | "difficult";
   type: "park" | "reserve" | "wilderness" | "private" | "other";
 };
@@ -65,6 +66,7 @@ const KNOWN_DARK_SKY_LOCATIONS: Omit<DarkSkyLocation, 'distance' | 'distanceDisp
     id: "great-basin-nv",
     name: "Great Basin National Park",
     coordinates: { lat: 38.98, lng: -114.22 },
+    timeZone: "America/Los_Angeles",
     darkSkyScore: 95,
     bortleClass: 2,
     elevation: 2000,
@@ -77,6 +79,7 @@ const KNOWN_DARK_SKY_LOCATIONS: Omit<DarkSkyLocation, 'distance' | 'distanceDisp
     id: "death-valley-ca",
     name: "Death Valley National Park",
     coordinates: { lat: 36.86, lng: -117.13 },
+    timeZone: "America/Los_Angeles",
     darkSkyScore: 93,
     bortleClass: 2,
     elevation: -86,
@@ -89,6 +92,7 @@ const KNOWN_DARK_SKY_LOCATIONS: Omit<DarkSkyLocation, 'distance' | 'distanceDisp
     id: "joshua-tree-ca",
     name: "Joshua Tree National Park",
     coordinates: { lat: 33.87, lng: -115.90 },
+    timeZone: "America/Los_Angeles",
     darkSkyScore: 88,
     bortleClass: 3,
     elevation: 1200,
@@ -101,6 +105,7 @@ const KNOWN_DARK_SKY_LOCATIONS: Omit<DarkSkyLocation, 'distance' | 'distanceDisp
     id: "red-rock-nv",
     name: "Red Rock Canyon",
     coordinates: { lat: 36.13, lng: -115.43 },
+    timeZone: "America/Los_Angeles",
     darkSkyScore: 72,
     bortleClass: 4,
     elevation: 1000,
@@ -113,6 +118,7 @@ const KNOWN_DARK_SKY_LOCATIONS: Omit<DarkSkyLocation, 'distance' | 'distanceDisp
     id: "valley-fire-nv",
     name: "Valley of Fire State Park",
     coordinates: { lat: 36.49, lng: -114.53 },
+    timeZone: "America/Los_Angeles",
     darkSkyScore: 85,
     bortleClass: 3,
     elevation: 650,

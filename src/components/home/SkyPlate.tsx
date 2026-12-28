@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import useGeolocation from "@/hooks/useGeolocation";
+import { formatPlaceTime } from "@/lib/place-time";
 import { PLATE_RADIUS, polarPoint, type SkyPlot } from "@/lib/sky-plot";
 
 const LAS_VEGAS = { lat: 36.1147, lng: -115.1728 };
@@ -34,7 +35,7 @@ function compass(az: number): string {
  */
 export default function SkyPlate() {
   const geo = useGeolocation();
-  const [plot, setPlot] = useState<SkyPlot | null>(null);
+  const [plot, setPlot] = useState<(SkyPlot & { timeZone?: string }) | null>(null);
   const [failed, setFailed] = useState(false);
   const lat = geo.status === "ready" && geo.lat !== null ? geo.lat : LAS_VEGAS.lat;
   const lng = geo.status === "ready" && geo.lng !== null ? geo.lng : LAS_VEGAS.lng;
@@ -44,7 +45,7 @@ export default function SkyPlate() {
     fetch(`/api/sky/plot?lat=${lat.toFixed(4)}&lng=${lng.toFixed(4)}`)
       .then((res) => {
         if (!res.ok) throw new Error("plot failed");
-        return res.json() as Promise<SkyPlot>;
+        return res.json() as Promise<SkyPlot & { timeZone?: string }>;
       })
       .then((d) => {
         if (live) {
@@ -156,7 +157,7 @@ export default function SkyPlate() {
         <p className="eyebrow">
           Sky plate, {geo.status === "ready" ? "your sky" : "Las Vegas"},{" "}
           {plot?.mode === "dusk"
-            ? `tonight at ${new Date(plot.at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}`
+            ? `tonight at ${formatPlaceTime(new Date(plot.at), plot.timeZone)}`
             : "now"}
         </p>
         {failed && <p className="mono">Positions unavailable right now.</p>}

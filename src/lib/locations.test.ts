@@ -29,5 +29,6 @@ describe("findNearestDarkSkyLocation viewing window", () => {
     const site = findNearestDarkSkyLocation(LONDON);
     expect(site.bestWindowStart).toBe(new Date(site.bestWindowStart!).toISOString());
     expect(site.bestWindowEnd).toBe(new Date(site.bestWindowEnd!).toISOString());
+    expect(site.timeZone).toBe("America/Los_Angeles");
   });
 });

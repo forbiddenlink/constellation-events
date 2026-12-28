@@ -34,6 +34,7 @@ describe("GET /api/iss", () => {
     expect(body.position).toBeNull();
     expect(body.passes[0].risetime).toBe("2026-12-22T02:23:00.000Z");
     expect(body.passes[0].formatted.time).toBeUndefined();
+    expect(body.timeZone).toMatch(/^[A-Z][a-z]+\/\w+/);
   });
 
   it("does not leak internal error messages", async () => {

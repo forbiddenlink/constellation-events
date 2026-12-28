@@ -86,20 +86,21 @@ describe("LocationCard", () => {
 
     expect(screen.getByRole("heading", { name: "Sierra Vista Overlook" })).toBeInTheDocument();
   });
-  it("formats the viewing window in the browser from ISO instants", () => {
+  it("formats the viewing window in the site's time zone", () => {
     const { container } = render(
       <LocationCard
         location={{
           ...mockDarkSkyLocation,
           bestWindowStart: "2026-12-22T03:00:00.000Z",
-          bestWindowEnd: "2026-12-22T13:00:00.000Z"
+          bestWindowEnd: "2026-12-22T13:00:00.000Z",
+          timeZone: "Asia/Tokyo"
         }}
       />
     );
 
     const times = [...container.querySelectorAll("time")].map((t) => t.getAttribute("dateTime"));
     expect(times).toEqual(["2026-12-22T03:00:00.000Z", "2026-12-22T13:00:00.000Z"]);
-    expect(screen.queryByText(/8:00 PM - 4:00 AM/)).not.toBeInTheDocument();
+    expect(container.querySelector(".field-row-meta")).toHaveTextContent(/12:00 PM GMT\+9 - 10:00 PM GMT\+9/);
   });
 
 });
