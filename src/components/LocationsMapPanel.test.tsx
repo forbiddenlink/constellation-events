@@ -266,12 +266,12 @@ describe("LocationsMapPanel", () => {
     expect(glassContainer).toBeInTheDocument();
   });
 
-  it("renders unavailable text when no tile env var", () => {
+  it("says where the night-lights layer comes from and how old it is", () => {
     mockFetch.mockImplementation(() => new Promise(() => {}));
 
     render(<LocationsMapPanel />);
 
-    expect(screen.getByText(/Light pollution tile overlay unavailable/)).toBeInTheDocument();
+    expect(screen.getByText(/NASA's 2016 satellite composite/)).toBeInTheDocument();
   });
 
   it("has no placeholder layer buttons or chip", () => {

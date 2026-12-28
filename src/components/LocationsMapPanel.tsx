@@ -141,11 +141,7 @@ export default function LocationsMapPanel() {
       <div className="mt-6">
         <StarMap showLightPollution={showLightPollution} overlayOpacity={overlayOpacity} />
       </div>
-      {!process.env.NEXT_PUBLIC_LIGHTPOLLUTION_TILES && (
-        <p className="mt-4 text-sm text-starlight/55 italic">
-          Light pollution tile overlay unavailable.
-        </p>
-      )}
+      <p className="mt-3 text-xs text-starlight/60">Night lights from NASA&apos;s 2016 satellite composite.</p>
     </div>
   );
 }

@@ -1,12 +1,18 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import mapboxgl from "mapbox-gl";
 import useGeolocation from "@/hooks/useGeolocation";
 
 mapboxgl.accessToken = process.env.NEXT_PUBLIC_MAPBOX_TOKEN ?? "";
 
 const fallbackCenter: [number, number] = [-115.1728, 36.1147];
+
+// NASA GIBS serves the VIIRS "Black Marble" night-lights composite without a key.
+// Its newest global composite is 2016 and its tiles stop at zoom 8.
+const NIGHT_LIGHTS_TILES =
+  "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_Black_Marble/default/2016-01-01/GoogleMapsCompatible_Level8/{z}/{y}/{x}.png";
+const NIGHT_LIGHTS_MAX_ZOOM = 8;
 
 type StarMapProps = {
   showLightPollution: boolean;
@@ -18,11 +24,6 @@ export default function StarMap({ showLightPollution, overlayOpacity }: StarMapP
   const mapRef = useRef<mapboxgl.Map | null>(null);
   const [ready, setReady] = useState(false);
   const geo = useGeolocation();
-
-  const lightPollutionTiles = useMemo(
-    () => process.env.NEXT_PUBLIC_LIGHTPOLLUTION_TILES ?? "",
-    []
-  );
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
@@ -61,38 +62,38 @@ export default function StarMap({ showLightPollution, overlayOpacity }: StarMapP
     const sourceId = "light-pollution";
     const layerId = "light-pollution-layer";
 
-    if (!lightPollutionTiles) {
-      if (map.getLayer(layerId)) map.removeLayer(layerId);
-      if (map.getSource(sourceId)) map.removeSource(sourceId);
-      return;
-    }
-
     if (showLightPollution) {
       if (!map.getSource(sourceId)) {
         map.addSource(sourceId, {
           type: "raster",
-          tiles: [lightPollutionTiles],
+          tiles: [NIGHT_LIGHTS_TILES],
           tileSize: 256,
-          attribution: "Light pollution tiles"
+          maxzoom: NIGHT_LIGHTS_MAX_ZOOM,
+          attribution: "NASA EOSDIS GIBS"
         });
       }
 
       if (!map.getLayer(layerId)) {
-        map.addLayer({
-          id: layerId,
-          type: "raster",
-          source: sourceId,
-          paint: {
-            "raster-opacity": overlayOpacity
-          }
-        });
+        // Sit below the first label layer so place names stay readable.
+        const firstLabelId = map.getStyle()?.layers.find((layer) => layer.type === "symbol")?.id;
+        map.addLayer(
+          {
+            id: layerId,
+            type: "raster",
+            source: sourceId,
+            paint: {
+              "raster-opacity": overlayOpacity
+            }
+          },
+          firstLabelId
+        );
       } else {
         map.setPaintProperty(layerId, "raster-opacity", overlayOpacity);
       }
     } else {
       if (map.getLayer(layerId)) map.removeLayer(layerId);
     }
-  }, [showLightPollution, lightPollutionTiles, ready, overlayOpacity]);
+  }, [showLightPollution, ready, overlayOpacity]);
 
   return (
     <div className="relative h-64 overflow-hidden rounded-2xl border border-white/10 bg-white/5">

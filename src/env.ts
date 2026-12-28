@@ -36,7 +36,6 @@ export const env = createEnv({
   },
   client: {
     NEXT_PUBLIC_AXIOM_DATASET: z.string().optional(),
-    NEXT_PUBLIC_LIGHTPOLLUTION_TILES: z.string().optional(),
     NEXT_PUBLIC_MAPBOX_TOKEN: z.string().min(1),
     NEXT_PUBLIC_POSTHOG_HOST: z.string().url().optional(),
     // This app does not install posthog-js, so the key is not required for it to run.
@@ -59,7 +58,6 @@ export const env = createEnv({
     MINIMAX_GROUP_ID: process.env.MINIMAX_GROUP_ID,
     NASA_API_KEY: process.env.NASA_API_KEY,
     NEXT_PUBLIC_AXIOM_DATASET: process.env.NEXT_PUBLIC_AXIOM_DATASET,
-    NEXT_PUBLIC_LIGHTPOLLUTION_TILES: process.env.NEXT_PUBLIC_LIGHTPOLLUTION_TILES,
     NEXT_PUBLIC_MAPBOX_TOKEN: process.env.NEXT_PUBLIC_MAPBOX_TOKEN,
     NEXT_PUBLIC_POSTHOG_HOST: process.env.NEXT_PUBLIC_POSTHOG_HOST,
     NEXT_PUBLIC_POSTHOG_KEY: process.env.NEXT_PUBLIC_POSTHOG_KEY,

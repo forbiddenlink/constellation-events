@@ -61,14 +61,13 @@ R2-backed image uploads.
 - Path alias `@/*` -> `./src/*`. Test files live alongside source
   (`foo.ts` -> `foo.test.ts`); e2e tests are in `e2e/`.
 - Security headers are set in both `next.config.js` and `vercel.json`.
-- `scripts/tiles/` generates light-pollution map tiles from NASA VIIRS data
-  and uploads them to R2.
+- The light-pollution layer loads NASA GIBS tiles directly (`StarMap.tsx`).
+  `scripts/tiles/` built an older R2 tile set that the app no longer reads.
 
 ## Env vars
 
 Validated in `src/env.ts`; full list with descriptions is in `.env.example`.
-Key ones: `NEXT_PUBLIC_MAPBOX_TOKEN` (map), `NEXT_PUBLIC_LIGHTPOLLUTION_TILES`
-(R2-hosted tile overlay), `OPENWEATHER_API_KEY` (optional per
+Key ones: `NEXT_PUBLIC_MAPBOX_TOKEN` (map), `OPENWEATHER_API_KEY` (optional per
 `src/lib/config.ts`, falls back to Open-Meteo), `NASA_API_KEY` (`DEMO_KEY`
 works with lower limits), `R2_*` (bucket/tile hosting + marketplace images),
 `RESEND_API_KEY`, `AXIOM_TOKEN`, `NEXT_PUBLIC_POSTHOG_*`.

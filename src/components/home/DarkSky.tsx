@@ -106,7 +106,7 @@ export default function DarkSky() {
             <StarMap showLightPollution overlayOpacity={0.6} />
           </Suspense>
         </div>
-        <figcaption className="mono">Light-pollution map. Source: NASA VIIRS tiles.</figcaption>
+        <figcaption className="mono">Light-pollution map. Source: NASA VIIRS night lights, 2016.</figcaption>
       </figure>
     </div>
   );
