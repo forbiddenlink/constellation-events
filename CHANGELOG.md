@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.5.2](https://github.com/forbiddenlink/constellation-events/compare/v1.5.1...v1.5.2) (2026-12-28)
+
+
+### Bug Fixes
+
+* **home:** fill the map frame and make its caption readable ([#205](https://github.com/forbiddenlink/constellation-events/issues/205)) ([c77005f](https://github.com/forbiddenlink/constellation-events/commit/c77005f17acb9c9d956d7e89dd16b95e60a60dea))
+* **map:** load light pollution from NASA so the layer is not empty ([#203](https://github.com/forbiddenlink/constellation-events/issues/203)) ([4d97b6b](https://github.com/forbiddenlink/constellation-events/commit/4d97b6b4ee70e74018e37e2d9a0dee98d61693ab))
+* **planner:** leave the date out of the prerendered page ([#201](https://github.com/forbiddenlink/constellation-events/issues/201)) ([fa90b3f](https://github.com/forbiddenlink/constellation-events/commit/fa90b3ff7eafbe4c970fde6b04aed090c24bcd13))
+* show planner times in the plan's own time zone ([#202](https://github.com/forbiddenlink/constellation-events/issues/202)) ([bcea646](https://github.com/forbiddenlink/constellation-events/commit/bcea646274f0285b86fb1025e9396afd2157fb09))
+* show sky times on the observed place's clock ([#204](https://github.com/forbiddenlink/constellation-events/issues/204)) ([4e8075d](https://github.com/forbiddenlink/constellation-events/commit/4e8075d1ed70c917a13b4094da76d7b8b5e27469))
+* stop the home page being thrown away and redrawn on load ([#199](https://github.com/forbiddenlink/constellation-events/issues/199)) ([30cebcf](https://github.com/forbiddenlink/constellation-events/commit/30cebcfb2208ae174c54dcfcedd9cac00e9c744e))
+
 ## [1.5.1](https://github.com/forbiddenlink/constellation-events/compare/v1.5.0...v1.5.1) (2026-12-25)
 
 
