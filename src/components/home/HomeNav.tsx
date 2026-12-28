@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import useRoutePath from "@/hooks/useRoutePath";
 import NightModeToggle from "@/components/NightModeToggle";
 
 const LINKS: Array<{ href: string; label: string }> = [
@@ -15,7 +15,7 @@ const LINKS: Array<{ href: string; label: string }> = [
 
 /** Ruled nav strip for the home page: wordmark, links and the red-torch toggle. Plan tonight lives in the hero. */
 export default function HomeNav() {
-  const pathname = usePathname();
+  const pathname = useRoutePath();
   const menuRef = useRef<HTMLDetailsElement>(null);
 
   useEffect(() => {
