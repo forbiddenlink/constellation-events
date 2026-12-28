@@ -24,12 +24,20 @@ type PlannerResponse = {
     source: string;
   } | null;
   generatedAt?: string;
+  timeZone?: string;
   localDarkSkyScore: number | null;
   visiblePlanets: { name: string; bestAltitude: number; bestTime: string }[];
   recommendations: { priority: string; title: string; description: string; timing: string }[];
 };
 
-const formatTime = (date: Date) => date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+const formatTime = (date: Date, timeZone?: string) =>
+  date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", timeZone });
+
+/** "PST" for the plan's own place, which may not be where the viewer is. */
+const formatZone = (date: Date, timeZone: string) =>
+  new Intl.DateTimeFormat(undefined, { timeZone, timeZoneName: "short" })
+    .formatToParts(date)
+    .find((part) => part.type === "timeZoneName")?.value ?? timeZone;
 
 export default function TonightPlannerPanel() {
   const geo = useGeolocation();
@@ -86,6 +94,9 @@ export default function TonightPlannerPanel() {
     );
   }
 
+  const isDefaultPlace = geo.status === "idle" || geo.status === "error";
+  const formatPlanTime = (date: Date) => formatTime(date, data.timeZone);
+
   return (
     <div className="plan-body">
       <div className="plan-verdict">
@@ -101,8 +112,8 @@ export default function TonightPlannerPanel() {
       </div>
 
       <p className="plan-desc">{data.overallQuality.description}</p>
-      {geo.status === "error" ? (
-        <p className="plan-alert">Using default coordinates because browser location is unavailable.</p>
+      {isDefaultPlace ? (
+        <p className="plan-alert">For Las Vegas, NV (default). Choose a place above to change it.</p>
       ) : null}
       {status === "refreshing" ? <p className="plan-alert">Refreshing live conditions...</p> : null}
 
@@ -113,10 +124,15 @@ export default function TonightPlannerPanel() {
             {data.optimalWindow ? (
               <>
                 <span>
-                  <LocalTime iso={data.optimalWindow.start} format={formatTime} /> to{" "}
-                  <LocalTime iso={data.optimalWindow.end} format={formatTime} />
+                  <LocalTime iso={data.optimalWindow.start} format={formatPlanTime} /> to{" "}
+                  <LocalTime iso={data.optimalWindow.end} format={formatPlanTime} />
                 </span>
                 <span className="plan-sub">{data.optimalWindow.duration}h duration</span>
+                {data.timeZone ? (
+                  <span className="plan-sub">
+                    Times in {formatZone(new Date(data.optimalWindow.start), data.timeZone)}
+                  </span>
+                ) : null}
               </>
             ) : (
               <span>No dark window tonight</span>
@@ -147,7 +163,7 @@ export default function TonightPlannerPanel() {
             <div>
               <div className="plan-entry-name">{planet.name}</div>
               <div className="plan-sub">
-                <LocalTime iso={planet.bestTime} format={formatTime} />
+                <LocalTime iso={planet.bestTime} format={formatPlanTime} />
               </div>
             </div>
             <div className="plan-alt">
@@ -184,7 +200,7 @@ export default function TonightPlannerPanel() {
         </button>
         {data.generatedAt ? (
           <p className="plan-sub">
-            Updated <LocalTime iso={data.generatedAt} format={formatTime} />
+            Updated <LocalTime iso={data.generatedAt} format={(date) => formatTime(date)} />
           </p>
         ) : null}
       </div>

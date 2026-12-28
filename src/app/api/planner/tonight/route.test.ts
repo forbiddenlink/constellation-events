@@ -57,6 +57,12 @@ describe("GET /api/planner/tonight", () => {
     vi.restoreAllMocks();
   });
 
+  it("returns the time zone of the place the plan is for", async () => {
+    const body = await (await GET(request())).json();
+
+    expect(body.timeZone).toBe("America/Los_Angeles");
+  });
+
   it("falls back to celestial-engine planets when Horizons fails", async () => {
     const body = await (await GET(request())).json();
 
