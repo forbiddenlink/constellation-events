@@ -14,7 +14,7 @@ export default function BackPage() {
   return (
       <footer className="back-page">
         <div className="wrap">
-          <p className="display-sm" style={{ fontSize: "clamp(1.75rem, 4vw, 2.5rem)" }}>
+          <p className="display-sm" style={{ fontSize: "clamp(1.75rem, 4vw, 2.5rem)" }} suppressHydrationWarning>
             Constellation © {new Date().getFullYear()}. Free to use.
           </p>
           <nav aria-label="Footer" className="back-links">
