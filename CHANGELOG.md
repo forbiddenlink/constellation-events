@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.3](https://github.com/forbiddenlink/constellation-events/compare/v1.5.2...v1.5.3) (2027-01-01)
+
+
+### Bug Fixes
+
+* **footer:** print the current year ([#210](https://github.com/forbiddenlink/constellation-events/issues/210)) ([44426b5](https://github.com/forbiddenlink/constellation-events/commit/44426b5dac39dd8e65e63565f6f2c429675eb4f6))
+
 ## [1.5.2](https://github.com/forbiddenlink/constellation-events/compare/v1.5.1...v1.5.2) (2026-12-28)
 
 
