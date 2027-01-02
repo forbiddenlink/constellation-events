@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.4](https://github.com/forbiddenlink/constellation-events/compare/v1.5.3...v1.5.4) (2027-01-02)
+
+
+### Bug Fixes
+
+* **deps:** raise stale glob, js-yaml and ws security floors ([#212](https://github.com/forbiddenlink/constellation-events/issues/212)) ([31f4556](https://github.com/forbiddenlink/constellation-events/commit/31f4556ddd18dccf401383bd57b059f402a22e89))
+
 ## [1.5.3](https://github.com/forbiddenlink/constellation-events/compare/v1.5.2...v1.5.3) (2027-01-01)
 
 
