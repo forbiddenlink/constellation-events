@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.5](https://github.com/forbiddenlink/constellation-events/compare/v1.5.4...v1.5.5) (2027-01-02)
+
+
+### Bug Fixes
+
+* **deps:** raise the glob floor to the patched major ([#214](https://github.com/forbiddenlink/constellation-events/issues/214)) ([635d033](https://github.com/forbiddenlink/constellation-events/commit/635d0337cab01fdd5bc6ae7d8f1d7f6f01939d01))
+
 ## [1.5.4](https://github.com/forbiddenlink/constellation-events/compare/v1.5.3...v1.5.4) (2027-01-02)
 
 
